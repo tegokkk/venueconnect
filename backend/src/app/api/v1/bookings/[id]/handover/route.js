@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { readJsonBody } from '@/lib/api-request';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { toUsageHandoverDto } from '@/server/dto/usage.dto';
 import { usageService } from '@/server/services/usage.service';
 import { ValidationError } from '@/server/errors';
@@ -24,7 +24,7 @@ function parseBody(schema, body, message) {
 
 export async function POST(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['BUILDING_OFFICER']);
+    const session = await resolveSession(request, ['BUILDING_OFFICER']);
     const { id } = await params;
     if (!z.string().uuid().safeParse(id).success) {
       throw new ValidationError('Booking id must be a UUID');
@@ -40,7 +40,7 @@ export async function POST(request, { params }) {
 
 export async function PATCH(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['BUILDING_OFFICER']);
+    const session = await resolveSession(request, ['BUILDING_OFFICER']);
     const { id } = await params;
     if (!z.string().uuid().safeParse(id).success) {
       throw new ValidationError('Booking id must be a UUID');

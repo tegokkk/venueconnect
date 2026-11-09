@@ -4,6 +4,7 @@ import { recordAuditEvent } from './audit.service';
 import { createNotificationSafely } from './notification.service';
 import { lockBookingForUpdate, lockPaymentForUpdate } from '@/server/db/locks';
 import { toPaymentProofDto } from '@/server/dto/payment.dto';
+import { bookingExpiryService } from './booking-expiry.service';
 
 export class PaymentService {
   async getPendingVerification(page = 1, pageSize = 20) {
@@ -45,7 +46,13 @@ export class PaymentService {
     return {
       data: rows.map((payment) => {
         const { proofStorageKey, proofFileName, proofFileSize, proofMimeType, proofUploadedAt, ...visible } = payment;
-        return { ...visible, amount: payment.amount.toString(), proof: toPaymentProofDto(payment) };
+        return {
+          ...visible,
+          amount: payment.amount.toString(),
+          proof: toPaymentProofDto(payment),
+          verificationOverdue: Boolean(payment.dueAt && payment.dueAt <= new Date()
+            && proofUploadedAt && proofUploadedAt <= payment.dueAt)
+        };
       }),
       meta: { total, page, pageSize, totalPages: Math.ceil(total / pageSize) }
     };
@@ -75,6 +82,9 @@ export class PaymentService {
           return { payment: existing, created: false, booking, verifierIds: [] };
         }
         throw new ConflictError('A payment for this booking is already pending or verified');
+      }
+      if (!booking.paymentDueAt || booking.paymentDueAt <= new Date()) {
+        throw new ConflictError('Payment deadline has passed. Contact the building manager for an exception');
       }
       const payment = await tx.payment.create({
         data: {
@@ -156,7 +166,9 @@ export class PaymentService {
         payment: updated,
         alreadyFailed: false,
         requesterId: payment.booking.requesterId,
-        bookingReference: payment.booking.publicReference
+        bookingReference: payment.booking.publicReference,
+        bookingId: initial.bookingId,
+        dueAt: payment.dueAt
       };
     });
     if (result.alreadyFailed) return result.payment;
@@ -168,6 +180,11 @@ export class PaymentService {
       resourceType: 'Payment',
       resourceId: result.payment.id
     });
+    if (result.dueAt && result.dueAt <= new Date()) {
+      await bookingExpiryService.expireOverdueBooking(result.bookingId).catch(() => {
+        console.warn('Rejected overdue payment requires expiry retry');
+      });
+    }
     return result.payment;
   }
 
@@ -204,6 +221,10 @@ export class PaymentService {
 
       if (payment.booking?.status !== 'AWAITING_PAYMENT') {
         throw new ConflictError('The booking is not awaiting payment');
+      }
+      if (payment.dueAt && payment.dueAt <= new Date()
+        && (!payment.proofUploadedAt || payment.proofUploadedAt > payment.dueAt)) {
+        throw new ConflictError('Late payment requires a manager exception; it cannot be verified automatically');
       }
 
       const rateSnapshot = payment.booking.rateSnapshot;

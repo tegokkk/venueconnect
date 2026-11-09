@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { ValidationError } from '@/server/errors';
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { toPaymentDto } from '@/server/dto/payment.dto';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 
 const verificationSchema = z.object({
   note: z.string().trim().max(2000).optional().default('')
@@ -12,7 +12,7 @@ const verificationSchema = z.object({
 
 export async function POST(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['PAYMENT_VERIFIER']);
+    const session = await resolveSession(request, ['PAYMENT_VERIFIER']);
     const { id } = await params;
     if (!z.string().uuid().safeParse(id).success) {
       throw new ValidationError('Payment id must be a UUID');

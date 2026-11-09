@@ -5,15 +5,24 @@ import Link from 'next/link';
 export default function ErrorPage({ reset }) {
   return (
     <div className="mx-auto flex min-h-[60vh] max-w-2xl items-center justify-center px-4 py-12">
-      <section role="alert" className="w-full rounded-2xl border border-rose-200 bg-white p-8 text-center shadow-sm sm:p-10">
-        <p className="mb-2 text-sm font-semibold uppercase tracking-wide text-rose-800">VenueConnect Polinela</p>
-        <h1 className="mb-3 text-2xl font-bold text-slate-900">Halaman gagal dimuat</h1>
-        <p className="mb-6 leading-6 text-slate-600">Terjadi gangguan saat menampilkan halaman. Coba muat ulang atau kembali ke katalog.</p>
+      <section role="alert" className="w-full rounded-[24px] border border-[#991B1B]/25 bg-white p-8 text-center shadow-2xs sm:p-10">
+        <p className="mb-2 text-xs font-bold uppercase tracking-wider text-[#991B1B]">VenueConnect Polinela</p>
+        <h1 className="mb-3 text-2xl font-bold text-[#17191B]">Halaman gagal dimuat</h1>
+        <p className="mb-6 text-sm leading-relaxed text-[#626A6C]">
+          Terjadi gangguan saat menampilkan halaman ini. Silakan coba muat ulang atau kembali ke katalog gedung.
+        </p>
         <div className="flex flex-wrap justify-center gap-3">
-          <button type="button" onClick={() => reset()} className="rounded-lg bg-emerald-700 px-4 py-2.5 font-semibold text-white hover:bg-emerald-800">
+          <button
+            type="button"
+            onClick={() => reset()}
+            className="inline-flex min-h-11 items-center justify-center rounded-full bg-[#17191B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2F3336]"
+          >
             Coba lagi
           </button>
-          <Link href="/" className="rounded-lg border border-slate-300 px-4 py-2.5 font-semibold text-slate-700 hover:bg-slate-50">
+          <Link
+            href="/gedung"
+            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E1E5E1] bg-white px-5 py-2.5 text-sm font-semibold text-[#17191B] hover:bg-[#F4F5F2]"
+          >
             Kembali ke katalog
           </Link>
         </div>

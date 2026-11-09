@@ -30,13 +30,14 @@ export default async function PinjamWizard({ params, searchParams }) {
   if (!building?.id) {
     return (
       <div className="mx-auto max-w-3xl px-4 py-16 text-center">
-        <h1 className="mb-3 text-2xl font-bold text-slate-900">Formulir belum dapat dimuat</h1>
-        <p role="alert" className="mb-6 text-slate-600">Informasi gedung belum tersedia. Coba lagi atau kembali ke katalog.</p>
-        <Link href="/" className="font-semibold text-emerald-700 hover:underline">Kembali ke katalog</Link>
+        <h1 className="mb-3 text-2xl font-bold text-[#17191B]">Formulir belum dapat dimuat</h1>
+        <p role="alert" className="mb-6 text-[#626A6C]">Informasi gedung belum tersedia. Coba lagi atau kembali ke katalog.</p>
+        <Link href="/gedung" className="inline-flex min-h-11 items-center rounded-full bg-[#17191B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2F3336]">Kembali ke katalog</Link>
       </div>
     );
   }
 
   const purpose = query?.purpose === 'rental' && building.publicRentalEnabled ? 'rental' : building.internalLoanEnabled ? 'loan' : 'rental';
-  return <BookingWizard building={building} purpose={purpose} />;
+  const initialDate = typeof query?.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(query.date) ? query.date : undefined;
+  return <BookingWizard building={building} purpose={purpose} initialDate={initialDate} />;
 }

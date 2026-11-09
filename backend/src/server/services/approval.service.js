@@ -4,6 +4,7 @@ import { availabilityService } from './availability.service';
 import { recordAuditEvent } from './audit.service';
 import { createNotificationSafely } from './notification.service';
 import { lockBookingForUpdate } from '@/server/db/locks';
+import { assertBuildingAssignment } from '@/server/auth/building-scope';
 
 export class ApprovalService {
   async getPendingApprovalStep(tx, bookingId, actorId) {
@@ -33,6 +34,11 @@ export class ApprovalService {
     const isAssignedRole = !step.assigneeId && actor.roles.some(({ roleId }) => roleId === step.roleId);
     if (!isAdmin && !isAssignedUser && !isAssignedRole) {
       throw new ForbiddenError('This approval step is assigned to another user or role');
+    }
+    if (!isAdmin) {
+      const booking = await tx.booking.findUnique({ where: { id: bookingId }, select: { buildingId: true } });
+      if (!booking) throw new NotFoundError('Booking not found');
+      await assertBuildingAssignment(tx, actorId, booking.buildingId, 'APPROVER');
     }
 
     return {
@@ -103,8 +109,15 @@ export class ApprovalService {
           paymentDueAt = due;
         } else if (options.paymentTtlHours && Number.isFinite(Number(options.paymentTtlHours)) && Number(options.paymentTtlHours) > 0) {
           const due = new Date(Date.now() + Number(options.paymentTtlHours) * 3600 * 1000);
-          paymentDueAt = due < booking.startsAt ? due : new Date(booking.startsAt.getTime() - 3600 * 1000);
+          if (due >= booking.startsAt) {
+            throw new ValidationError('Payment deadline must be before booking start time; specify a shorter deadline');
+          }
+          paymentDueAt = due;
         }
+      }
+
+      if (nextStatus === 'AWAITING_PAYMENT' && !paymentDueAt) {
+        throw new ValidationError('A payment deadline is required for rental approval');
       }
 
       // 3. Update booking status

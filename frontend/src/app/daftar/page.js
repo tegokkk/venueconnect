@@ -1,9 +1,9 @@
-import AuthUnavailable from '@/components/auth-unavailable';
+import AuthForm from '@/components/auth-form';
 
 export const metadata = {
   title: 'Daftar | VenueConnect Polinela'
 };
 
 export default function RegisterPage() {
-  return <AuthUnavailable mode="register" />;
+  return <AuthForm mode="register" />;
 }

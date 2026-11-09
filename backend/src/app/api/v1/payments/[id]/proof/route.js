@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { paymentProofService } from '@/server/services/payment-proof.service';
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { ValidationError } from '@/server/errors';
@@ -14,7 +14,7 @@ async function paymentIdFrom(params) {
 
 export async function POST(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request);
+    const session = await resolveSession(request);
     const id = await paymentIdFrom(params);
     if (!request.headers.get('content-type')?.toLowerCase().startsWith('multipart/form-data')) {
       throw new ValidationError('A multipart payment proof upload is required');
@@ -41,7 +41,7 @@ export async function POST(request, { params }) {
 
 export async function GET(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request);
+    const session = await resolveSession(request);
     const id = await paymentIdFrom(params);
     const { content, mimeType } = await paymentProofService.readProof(id, session.user);
     const extension = mimeType === 'application/pdf' ? 'pdf' : mimeType === 'image/png' ? 'png' : 'jpg';

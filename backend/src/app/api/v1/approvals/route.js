@@ -1,11 +1,12 @@
 import { prisma } from '@/server/db/prisma';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { parsePagination } from '@/server/validations/pagination.validation';
 import { successResponse, errorResponse } from '@/lib/api-response';
+import { getAssignedBuildingIds } from '@/server/auth/building-scope';
 
 export async function GET(request) {
   try {
-    const session = await getDevelopmentSession(request, ['APPROVER', 'ADMIN']);
+    const session = await resolveSession(request, ['APPROVER', 'ADMIN']);
     const { searchParams } = new URL(request.url);
     const { page, pageSize } = parsePagination(searchParams);
     const isAdmin = session.user.roles.includes('ADMIN');
@@ -13,10 +14,11 @@ export async function GET(request) {
       where: { name: { in: session.user.roles } },
       select: { id: true }
     });
+    const buildingIds = isAdmin ? null : await getAssignedBuildingIds(prisma, session.user.id, 'APPROVER');
     const where = {
       status: 'PENDING',
       stepNumber: 1,
-      booking: { is: { status: 'AWAITING_APPROVAL' } },
+      booking: { is: { status: 'AWAITING_APPROVAL', ...(buildingIds ? { buildingId: { in: buildingIds } } : {}) } },
       ...(!isAdmin ? {
         OR: [
           { assigneeId: session.user.id },

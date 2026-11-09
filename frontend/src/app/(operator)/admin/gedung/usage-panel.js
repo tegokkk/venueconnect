@@ -1,25 +1,45 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
+import {
+  KeyRound,
+  CheckCircle2,
+  AlertTriangle,
+  Clock,
+  ArrowUpRight,
+  RotateCcw
+} from 'lucide-react';
 import {
   ApiRequestError,
   completeAdminBooking,
   getAdminUsage,
+  getCurrentUser,
   recordKeyHandover,
   recordKeyReturn
 } from '@/lib/api-client';
 import { formatDateTime } from '@/lib/formatters';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { Button } from '@/components/ui/button';
 
 function messageFor(error, isCompletion) {
   if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
     return isCompletion
-      ? 'Akses pengelola belum tersedia. Di development, gunakan akun aktif dengan role ADMIN.'
-      : 'Akses petugas gedung belum tersedia. Di development, gunakan akun aktif dengan role BUILDING_OFFICER.';
+      ? 'Penyelesaian akhir (COMPLETED) memerlukan akun ADMIN Subbagian Rumah Tangga.'
+      : 'Pencatatan kunci memerlukan akun Petugas Gedung (BUILDING_OFFICER) yang ditugaskan untuk gedung ini.';
   }
   return error instanceof Error ? error.message : 'Terjadi kesalahan yang tidak diketahui.';
 }
 
-export default function UsagePanel({ mode = 'handover' }) {
+const FILTER_TABS = [
+  { id: 'ALL', label: 'Semua Terkonfirmasi' },
+  { id: 'WAITING_HANDOVER', label: 'Menunggu Penyerahan (Check-in)' },
+  { id: 'IN_USE', label: 'Sedang Digunakan (Check-out)' },
+  { id: 'OVERDUE', label: 'Terlambat / Melewati Jadwal' },
+  { id: 'RETURNED', label: 'Kunci Kembali (Siap Ditutup)' }
+];
+
+export default function UsagePanel({ mode = 'handover', defaultFilter = 'ALL' }) {
   const isCompletion = mode === 'completion';
   const [rows, setRows] = useState([]);
   const [page, setPage] = useState(1);
@@ -30,10 +50,26 @@ export default function UsagePanel({ mode = 'handover' }) {
   const [notice, setNotice] = useState('');
   const [drafts, setDrafts] = useState({});
   const [confirmTarget, setConfirmTarget] = useState(null);
+  const [stageFilter, setStageFilter] = useState(defaultFilter);
+  const [userRoles, setUserRoles] = useState(['ADMIN', 'BUILDING_OFFICER']);
+
+  useEffect(() => {
+    getCurrentUser()
+      .then((res) => {
+        if (Array.isArray(res?.data?.roles)) {
+          setUserRoles(res.data.roles);
+        }
+      })
+      .catch(() => null);
+  }, []);
+
+  const canRecordHandover = userRoles.includes('BUILDING_OFFICER');
+  const canCompleteBooking = userRoles.includes('ADMIN');
 
   const refresh = useCallback(async () => {
     try {
-      const result = await getAdminUsage({ page, pageSize: 20 });
+      const stageParam = stageFilter !== 'ALL' ? stageFilter : '';
+      const result = await getAdminUsage({ page, pageSize: 20, stage: stageParam });
       if (page > 1 && result.data?.length === 0) {
         setPage(page - 1);
         return;
@@ -45,16 +81,28 @@ export default function UsagePanel({ mode = 'handover' }) {
     } finally {
       setLoading(false);
     }
-  }, [page, isCompletion]);
+  }, [page, stageFilter, isCompletion]);
 
   useEffect(() => {
     let cancelled = false;
-    getAdminUsage({ page, pageSize: 20 })
-      .then((result) => { if (!cancelled) { setRows(result.data ?? []); setPageMeta(result.meta ?? null); } })
-      .catch((loadError) => { if (!cancelled) setError(messageFor(loadError, isCompletion)); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [page, isCompletion]);
+    const stageParam = stageFilter !== 'ALL' ? stageFilter : '';
+    getAdminUsage({ page, pageSize: 20, stage: stageParam })
+      .then((result) => {
+        if (!cancelled) {
+          setRows(result.data ?? []);
+          setPageMeta(result.meta ?? null);
+        }
+      })
+      .catch((loadError) => {
+        if (!cancelled) setError(messageFor(loadError, isCompletion));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [page, stageFilter, isCompletion]);
 
   const setDraft = (id, key, value) => {
     setDrafts((current) => ({ ...current, [id]: { ...current[id], [key]: value } }));
@@ -66,10 +114,10 @@ export default function UsagePanel({ mode = 'handover' }) {
     setNotice('');
     try {
       await completeAdminBooking(row.id);
-      setNotice(`Penggunaan ${row.publicReference} berhasil diselesaikan.`);
+      setNotice(`Penggunaan ${row.publicReference} berhasil diselesaikan (COMPLETED).`);
       await refresh();
     } catch (actionError) {
-      setError(messageFor(actionError, isCompletion));
+      setError(messageFor(actionError, true));
     } finally {
       setBusyId('');
       setConfirmTarget(null);
@@ -92,124 +140,382 @@ export default function UsagePanel({ mode = 'handover' }) {
           conditionBefore: draft.conditionBefore?.trim() || undefined,
           notes: draft.notes?.trim() || undefined
         });
-        setNotice(`Serah-terima kunci ${row.publicReference} tercatat.`);
+        setNotice(`Penyerahan kunci (Check-in) ${row.publicReference} berhasil dicatat.`);
       } else if (action === 'return') {
         await recordKeyReturn(row.id, {
           conditionAfter: draft.conditionAfter?.trim() || undefined,
           notes: draft.notes?.trim() || undefined
         });
-        setNotice(`Pengembalian kunci ${row.publicReference} tercatat.`);
+        setNotice(`Pengembalian kunci (Check-out) ${row.publicReference} berhasil dicatat.`);
       }
       await refresh();
     } catch (actionError) {
-      setError(messageFor(actionError, isCompletion));
+      setError(messageFor(actionError, false));
     } finally {
       setBusyId('');
     }
   };
 
+  const filteredRows = useMemo(() => {
+    const now = new Date();
+    return rows.filter((row) => {
+      const handover = row.usageHandover;
+      const isOverdue = new Date(row.endsAt) < now && !handover?.keyReturnedAt;
+      if (stageFilter === 'WAITING_HANDOVER') return !handover;
+      if (stageFilter === 'IN_USE') return Boolean(handover?.keyGivenAt && !handover?.keyReturnedAt);
+      if (stageFilter === 'OVERDUE') return isOverdue;
+      if (stageFilter === 'RETURNED') return Boolean(handover?.keyReturnedAt);
+      return true;
+    });
+  }, [rows, stageFilter]);
+
   return (
-    <section aria-labelledby="usage-panel-title" className="space-y-4 rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-      <header className="flex flex-wrap items-start justify-between gap-3">
+    <section
+      aria-labelledby="usage-panel-title"
+      className="space-y-5 rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:p-6"
+    >
+      <header className="flex flex-col gap-3 border-b border-[#E1E5E1] pb-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 id="usage-panel-title" className="text-lg font-bold text-slate-900">{isCompletion ? 'Penyelesaian penggunaan' : 'Serah-terima kunci'}</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-600">Menampilkan booking terkonfirmasi tanpa data pribadi pemohon. {isCompletion ? 'Pengelola menutup penggunaan setelah kunci dikembalikan; akses role ADMIN di development.' : 'Petugas mencatat penyerahan dan pengembalian kunci; akses role BUILDING_OFFICER di development. Assignment per gedung belum aktif.'}</p>
+          <h2 id="usage-panel-title" className="text-base font-bold text-[#17191B]">
+            {isCompletion
+              ? 'Penyelesaian Akhir Penggunaan Gedung'
+              : 'Daftar Penyerahan Kunci, Pengembalian & Penyelesaian'}
+          </h2>
+          <p className="mt-0.5 text-xs text-[#626A6C]">
+            Petugas Gedung mencatat penyerahan kunci (Check-in) dan pengembalian kunci (Check-out), kemudian Admin menutup penggunaan menjadi Selesai.
+          </p>
         </div>
-        <button type="button" onClick={() => { setLoading(true); setError(''); refresh(); }} disabled={loading} className="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Muat ulang</button>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            setLoading(true);
+            setError('');
+            refresh();
+          }}
+          disabled={loading}
+          className="inline-flex items-center gap-1.5 rounded-xl text-xs"
+        >
+          <RotateCcw size={13} />
+          <span>Muat Ulang</span>
+        </Button>
       </header>
-      {error && <p role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-3 text-sm text-rose-900">{error}</p>}
-      {notice && <p role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900">{notice}</p>}
-      {loading ? <p role="status" className="text-sm text-slate-600">Memuat penggunaan terkonfirmasi…</p> : error ? null : rows.length === 0 ? (
-        <p className="rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-600">Tidak ada booking terkonfirmasi yang menunggu pengelolaan penggunaan.</p>
+
+      {/* Filter Tabs */}
+      <div className="flex flex-wrap items-center gap-1.5">
+        {FILTER_TABS.map((tab) => {
+          const active = stageFilter === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => {
+                setLoading(true);
+                setError('');
+                setStageFilter(tab.id);
+                setPage(1);
+              }}
+              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+                active
+                  ? 'bg-[#17191B] text-white'
+                  : 'border border-[#D9DFD9] bg-[#F4F5F2]/70 text-[#3B4042] hover:bg-[#E8ECE9]'
+              }`}
+            >
+              {tab.label}
+            </button>
+          );
+        })}
+      </div>
+
+      {error && (
+        <p role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEE2E2] p-3.5 text-xs font-medium text-[#991B1B]">
+          {error}
+        </p>
+      )}
+      {notice && (
+        <p role="status" className="rounded-xl border border-[#A7F3D0] bg-[#DCFCE7] p-3.5 text-xs font-medium text-[#166534]">
+          {notice}
+        </p>
+      )}
+
+      {loading ? (
+        <div className="space-y-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-28 animate-pulse rounded-xl bg-[#F4F5F2]" />
+          ))}
+        </div>
+      ) : filteredRows.length === 0 ? (
+        <div className="rounded-xl border border-[#E1E5E1] bg-[#F8F9F7] p-8 text-center text-xs text-[#626A6C]">
+          Tidak ada pengajuan terkonfirmasi pada kategori tahapan ini.
+        </div>
       ) : (
-        <ul className="space-y-4">
-          {rows.map((row) => {
+        <ul className="space-y-3.5">
+          {filteredRows.map((row) => {
             const handover = row.usageHandover;
             const draft = drafts[row.id] ?? {};
             const busy = busyId === row.id;
+            const isOverdue = new Date(row.endsAt) < new Date() && !handover?.keyReturnedAt;
+
             return (
-              <li key={row.id} className="rounded-lg border border-slate-200 p-4">
+              <li
+                key={row.id}
+                className={`rounded-2xl border p-4 transition-colors sm:p-5 ${
+                  isOverdue
+                    ? 'border-[#F2C9C4] bg-[#FDECEB]/25'
+                    : 'border-[#E1E5E1] bg-white'
+                }`}
+              >
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <h3 className="font-semibold text-slate-900">{row.publicReference} · {row.building.name}</h3>
-                    <p className="mt-1 text-sm text-slate-600">{formatDateTime(row.startsAt)} – {formatDateTime(row.endsAt)} · {row.bookingType === 'RENTAL' ? 'Sewa' : 'Internal'}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="font-mono text-xs font-bold text-[#17191B]">
+                        {row.publicReference}
+                      </span>
+                      <span className="text-sm font-bold text-[#17191B]">
+                        · {row.building?.name}
+                      </span>
+                      <span
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                          row.bookingType === 'RENTAL'
+                            ? 'bg-amber-100 text-amber-900'
+                            : 'bg-emerald-100 text-emerald-900'
+                        }`}
+                      >
+                        {row.bookingType === 'RENTAL' ? 'Penyewaan' : 'Peminjaman'}
+                      </span>
+                      {isOverdue && (
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#F2C9C4] bg-[#FDECEB] px-2 py-0.5 text-[10px] font-bold text-[#B42318]">
+                          <AlertTriangle size={11} />
+                          <span>Melewati Jadwal Selesai</span>
+                        </span>
+                      )}
+                    </div>
+                    {row.eventName && (
+                      <p className="mt-1 text-xs font-bold text-[#17191B]">
+                        {row.eventName}
+                        {row.requester?.name ? (
+                          <span className="font-normal text-[#626A6C]"> — Pemohon: {row.requester.name}</span>
+                        ) : null}
+                      </p>
+                    )}
+                    <p className="mt-1 flex items-center gap-1.5 text-xs text-[#505759]">
+                      <Clock size={12} className="text-[#245C4D]" />
+                      <span>
+                        Jadwal: {formatDateTime(row.startsAt)} – {formatDateTime(row.endsAt)} (WIB)
+                      </span>
+                    </p>
                   </div>
-                  <span className="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-800">{!handover ? 'Kunci belum diserahkan' : handover.keyReturnedAt ? 'Kunci dikembalikan' : 'Kunci sudah diserahkan'}</span>
+
+                  <div className="flex items-center gap-2">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
+                        !handover
+                          ? 'border-amber-200 bg-amber-50 text-amber-800'
+                          : handover.keyReturnedAt
+                            ? 'border-[#B9DEC9] bg-[#E8F6EE] text-[#166534]'
+                            : 'border-blue-200 bg-blue-50 text-blue-800'
+                      }`}
+                    >
+                      <KeyRound size={12} />
+                      <span>
+                        {!handover
+                          ? 'Belum Serah Kunci (Check-in)'
+                          : handover.keyReturnedAt
+                            ? 'Kunci Sudah Kembali'
+                            : 'Sedang Digunakan (Kunci Dibawa)'}
+                      </span>
+                    </span>
+
+                    <Link
+                      href={`/admin/pengajuan/${row.id}`}
+                      className="inline-flex items-center gap-1 rounded-xl border border-[#D9DFD9] bg-white px-2.5 py-1 text-xs font-semibold text-[#17191B] hover:bg-[#F4F5F2]"
+                    >
+                      <span>Detail</span>
+                      <ArrowUpRight size={12} />
+                    </Link>
+                  </div>
                 </div>
-                {handover && <p className="mt-2 text-xs text-slate-600">{`Diserahkan ${formatDateTime(handover.keyGivenAt)}${handover.keyReturnedAt ? ` · Dikembalikan ${formatDateTime(handover.keyReturnedAt)}` : ''}`}</p>}
-                {!isCompletion && <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                  {!handover ? (
-                    <label className="text-sm font-medium text-slate-700">Kondisi sebelum penggunaan
-                      <textarea rows={2} maxLength={1000} value={draft.conditionBefore ?? ''} onChange={(event) => setDraft(row.id, 'conditionBefore', event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" />
-                    </label>
-                  ) : !handover.keyReturnedAt ? (
-                    <label className="text-sm font-medium text-slate-700">Kondisi setelah penggunaan
-                      <textarea rows={2} maxLength={1000} value={draft.conditionAfter ?? ''} onChange={(event) => setDraft(row.id, 'conditionAfter', event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" />
-                    </label>
-                  ) : <p className="text-sm text-slate-600">Kunci sudah dikembalikan. Pengelola dapat menutup penggunaan.</p>}
-                  {!handover?.keyReturnedAt && <label className="text-sm font-medium text-slate-700">Catatan
-                    <textarea rows={2} maxLength={2000} value={draft.notes ?? handover?.notes ?? ''} onChange={(event) => setDraft(row.id, 'notes', event.target.value)} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 font-normal" />
-                  </label>}
-                </div>}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  {isCompletion ? handover && !handover.keyReturnedAt ? (
-                    <p className="text-sm text-slate-600">Menunggu pengembalian kunci oleh petugas gedung.</p>
-                  ) : (
-                    <button type="button" disabled={busy} onClick={() => runAction(row, 'complete')} className="min-h-10 rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold text-white hover:bg-slate-900 disabled:opacity-50">{busy ? 'Menyimpan…' : 'Selesaikan penggunaan'}</button>
-                  ) : !handover ? (
-                    <button type="button" disabled={busy} onClick={() => runAction(row, 'handover')} className="min-h-10 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50">{busy ? 'Menyimpan…' : 'Catat serah-terima kunci'}</button>
-                  ) : !handover.keyReturnedAt ? (
-                    <button type="button" disabled={busy} onClick={() => runAction(row, 'return')} className="min-h-10 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:opacity-50">{busy ? 'Menyimpan…' : 'Catat pengembalian kunci'}</button>
-                  ) : <p className="text-sm text-slate-600">Serah-terima telah selesai dicatat.</p>}
+
+                {handover && (
+                  <div className="mt-2.5 rounded-xl border border-[#E1E5E1] bg-[#F8F9F7] px-3 py-2 text-xs text-[#3B4042]">
+                    <p className="font-medium">
+                      Diserahkan: <strong>{formatDateTime(handover.keyGivenAt)} WIB</strong>
+                      {handover.keyReturnedAt
+                        ? ` · Dikembalikan: ${formatDateTime(handover.keyReturnedAt)} WIB`
+                        : ''}
+                    </p>
+                    {handover.conditionBefore && (
+                      <p className="mt-0.5 text-[11px] text-[#626A6C]">
+                        Kondisi awal: {handover.conditionBefore}
+                      </p>
+                    )}
+                    {handover.conditionAfter && (
+                      <p className="mt-0.5 text-[11px] text-[#626A6C]">
+                        Kondisi akhir: {handover.conditionAfter}
+                      </p>
+                    )}
+                  </div>
+                )}
+
+                {!isCompletion && canRecordHandover && (
+                  <div className="mt-3.5 grid gap-3 sm:grid-cols-2">
+                    {!handover ? (
+                      <label className="text-xs font-semibold text-[#505759]">
+                        Kondisi Ruang Sebelum Penggunaan (Check-in)
+                        <textarea
+                          rows={2}
+                          maxLength={1000}
+                          placeholder="Contoh: Kunci ruang utama & AC diserahkan lengkap, proyektor berfungsi normal."
+                          value={draft.conditionBefore ?? ''}
+                          onChange={(event) =>
+                            setDraft(row.id, 'conditionBefore', event.target.value)
+                          }
+                          className="mt-1 block w-full rounded-xl border border-[#D9DFD9] bg-[#F4F5F2]/50 px-3 py-2 text-xs text-[#17191B] focus:border-[#245C4D] focus:bg-white focus:outline-none"
+                        />
+                      </label>
+                    ) : !handover.keyReturnedAt ? (
+                      <label className="text-xs font-semibold text-[#505759]">
+                        Kondisi Ruang Saat Pengembalian (Check-out)
+                        <textarea
+                          rows={2}
+                          maxLength={1000}
+                          placeholder="Contoh: Kunci dikembalikan, kursi rapi, AC dan lampu sudah dimatikan."
+                          value={draft.conditionAfter ?? ''}
+                          onChange={(event) =>
+                            setDraft(row.id, 'conditionAfter', event.target.value)
+                          }
+                          className="mt-1 block w-full rounded-xl border border-[#D9DFD9] bg-[#F4F5F2]/50 px-3 py-2 text-xs text-[#17191B] focus:border-[#245C4D] focus:bg-white focus:outline-none"
+                        />
+                      </label>
+                    ) : (
+                      <p className="text-xs font-medium text-[#166534]">
+                        Kunci sudah dikembalikan. Admin dapat menekan tombol Selesaikan Penggunaan di bawah.
+                      </p>
+                    )}
+
+                    {!handover?.keyReturnedAt && (
+                      <label className="text-xs font-semibold text-[#505759]">
+                        Catatan Petugas / Perlengkapan Tambahan
+                        <textarea
+                          rows={2}
+                          maxLength={2000}
+                          placeholder="Catatan serah-terima atau temuan kerusakan (jika ada)..."
+                          value={draft.notes ?? handover?.notes ?? ''}
+                          onChange={(event) => setDraft(row.id, 'notes', event.target.value)}
+                          className="mt-1 block w-full rounded-xl border border-[#D9DFD9] bg-[#F4F5F2]/50 px-3 py-2 text-xs text-[#17191B] focus:border-[#245C4D] focus:bg-white focus:outline-none"
+                        />
+                      </label>
+                    )}
+                  </div>
+                )}
+
+                <div className="mt-3.5 flex flex-wrap items-center justify-between gap-2 border-t border-[#E1E5E1] pt-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {canRecordHandover ? (
+                      !handover ? (
+                        <Button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => runAction(row, 'handover')}
+                          className="rounded-xl text-xs font-semibold"
+                        >
+                          {busy ? 'Menyimpan…' : 'Catat Penyerahan Kunci (Check-in)'}
+                        </Button>
+                      ) : !handover.keyReturnedAt ? (
+                        <Button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => runAction(row, 'return')}
+                          className="rounded-xl text-xs font-semibold"
+                        >
+                          {busy ? 'Menyimpan…' : 'Catat Pengembalian Kunci (Check-out)'}
+                        </Button>
+                      ) : null
+                    ) : (
+                      !handover?.keyReturnedAt && (
+                        <span className="rounded-lg border border-[#D9DFD9] bg-[#F4F5F2] px-2.5 py-1 text-[11px] font-medium text-[#505759]">
+                          Check-in &amp; Check-out kunci dicatat oleh akun Petugas Gedung (BUILDING_OFFICER)
+                        </span>
+                      )
+                    )}
+
+                    {canCompleteBooking && (isCompletion || !handover || handover?.keyReturnedAt) && (
+                      <Button
+                        type="button"
+                        variant={handover?.keyReturnedAt ? 'default' : 'outline'}
+                        disabled={busy || Boolean(handover && !handover.keyReturnedAt)}
+                        onClick={() => runAction(row, 'complete')}
+                        className="inline-flex items-center gap-1.5 rounded-xl text-xs font-semibold"
+                      >
+                        <CheckCircle2 size={13} />
+                        <span>{busy ? 'Menyimpan…' : 'Selesaikan Penggunaan (Admin)'}</span>
+                      </Button>
+                    )}
+                  </div>
+
+                  {handover && !handover.keyReturnedAt && (
+                    <span className="text-[11px] text-[#626A6C]">
+                      Kembalikan kunci terlebih dahulu sebelum menutup penggunaan.
+                    </span>
+                  )}
                 </div>
               </li>
             );
           })}
         </ul>
       )}
-      {!loading && !error && pageMeta?.totalPages > 1 && <nav aria-label="Halaman penggunaan gedung" className="flex items-center justify-center gap-3">
-        <button type="button" disabled={page <= 1} onClick={() => { setLoading(true); setError(''); setPage((current) => current - 1); }} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-medium disabled:opacity-50">Sebelumnya</button>
-        <span className="text-sm text-slate-600">Halaman {pageMeta.page} dari {pageMeta.totalPages}</span>
-        <button type="button" disabled={page >= pageMeta.totalPages} onClick={() => { setLoading(true); setError(''); setPage((current) => current + 1); }} className="min-h-10 rounded-lg border border-slate-300 px-3 text-sm font-medium disabled:opacity-50">Berikutnya</button>
-      </nav>}
-      {confirmTarget && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="complete-confirm-title"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-xs"
-          onKeyDown={(event) => {
-            if (event.key === 'Escape' && !busyId) setConfirmTarget(null);
-          }}
-        >
-          <div className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
-            <h3 id="complete-confirm-title" className="text-lg font-bold text-slate-900">
-              Konfirmasi penyelesaian
-            </h3>
-            <p className="mt-2 text-sm leading-6 text-slate-600">
-              Tandai penggunaan untuk <strong>{confirmTarget.publicReference}</strong> ({confirmTarget.building?.name}) sebagai selesai? Tindakan ini akan mengakhiri siklus peminjaman/penyewaan.
-            </p>
-            <div className="mt-6 flex justify-end gap-3">
-              <button
-                type="button"
-                onClick={() => setConfirmTarget(null)}
-                disabled={Boolean(busyId)}
-                className="min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50"
-              >
-                Batal
-              </button>
-              <button
-                type="button"
-                onClick={() => executeComplete(confirmTarget)}
-                disabled={Boolean(busyId)}
-                className="min-h-10 rounded-lg bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50"
-              >
-                {busyId ? 'Menyimpan…' : 'Ya, selesaikan'}
-              </button>
-            </div>
-          </div>
-        </div>
+
+      {!loading && !error && pageMeta?.totalPages > 1 && (
+        <nav aria-label="Halaman penggunaan gedung" className="flex items-center justify-center gap-3">
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={page <= 1}
+            onClick={() => {
+              setLoading(true);
+              setError('');
+              setPage((current) => current - 1);
+            }}
+            className="rounded-xl text-xs"
+          >
+            Sebelumnya
+          </Button>
+          <span className="text-xs text-[#626A6C]">
+            Halaman {pageMeta.page} dari {pageMeta.totalPages}
+          </span>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            disabled={page >= pageMeta.totalPages}
+            onClick={() => {
+              setLoading(true);
+              setError('');
+              setPage((current) => current + 1);
+            }}
+            className="rounded-xl text-xs"
+          >
+            Berikutnya
+          </Button>
+        </nav>
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmTarget)}
+        title="Konfirmasi Penyelesaian Penggunaan"
+        description={
+          confirmTarget
+            ? `Tandai penggunaan untuk ${confirmTarget.publicReference} (${confirmTarget.building?.name}) sebagai selesai (COMPLETED)? Tindakan ini akan mengakhiri siklus peminjaman/penyewaan.`
+            : ''
+        }
+        confirmLabel="Ya, Selesaikan"
+        cancelLabel="Batal"
+        busy={Boolean(busyId)}
+        onConfirm={() => executeComplete(confirmTarget)}
+        onCancel={() => setConfirmTarget(null)}
+      />
     </section>
   );
 }

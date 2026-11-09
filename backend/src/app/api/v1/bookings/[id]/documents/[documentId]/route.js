@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { bookingDocumentService } from '@/server/services/booking-document.service';
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { ValidationError } from '@/server/errors';
@@ -13,7 +13,7 @@ function readIds(params) {
 
 export async function GET(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request);
+    const session = await resolveSession(request);
     const { id, documentId } = readIds(await params);
     const content = await bookingDocumentService.readDocument(id, documentId, session.user);
     return new Response(content, {
@@ -31,7 +31,7 @@ export async function GET(request, { params }) {
 
 export async function DELETE(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request);
+    const session = await resolveSession(request);
     const { id, documentId } = readIds(await params);
     await bookingDocumentService.deleteDraftDocument(id, documentId, session.user.id);
     return successResponse({ deleted: true });

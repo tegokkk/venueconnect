@@ -4,7 +4,7 @@ import { ValidationError } from '@/server/errors';
 import { readJsonBody } from '@/lib/api-request';
 import { z } from 'zod';
 import { toBookingDto } from '@/server/dto/booking.dto';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 
 const rejectionSchema = z.object({
   reason: z.string().trim().min(3).max(2000)
@@ -12,7 +12,7 @@ const rejectionSchema = z.object({
 
 export async function POST(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['APPROVER', 'ADMIN']);
+    const session = await resolveSession(request, ['APPROVER', 'ADMIN']);
     const { id } = await params;
     if (!z.string().uuid().safeParse(id).success) {
       throw new ValidationError('Booking id must be a UUID');

@@ -1,0 +1,91 @@
+services:
+  db:
+    image: postgres:15
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: venueconnect_staging
+      POSTGRES_USER: venueconnect
+      POSTGRES_PASSWORD: ${STAGING_DB_PASSWORD:?Set STAGING_DB_PASSWORD}
+    volumes:
+      - staging_db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U venueconnect -d venueconnect_staging"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: ../backend
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: ${STAGING_DATABASE_URL:?Set STAGING_DATABASE_URL}
+      BETTER_AUTH_URL: https://${STAGING_DOMAIN:?Set STAGING_DOMAIN}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:?Set SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+      STORAGE_PROVIDER: s3
+      STORAGE_S3_BUCKET: ${STORAGE_S3_BUCKET:?Set STORAGE_S3_BUCKET}
+      STORAGE_S3_REGION: ${STORAGE_S3_REGION:?Set STORAGE_S3_REGION}
+      STORAGE_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-}
+      STORAGE_S3_PATH_STYLE: ${STORAGE_S3_PATH_STYLE:-false}
+      STORAGE_S3_SSE: ${STORAGE_S3_SSE:-AES256}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?Set AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?Set AWS_SECRET_ACCESS_KEY}
+      JOB_SECRET: ${JOB_SECRET:?Set JOB_SECRET}
+      AI_ASSISTANT_ENABLED: "false"
+
+  frontend:
+    build:
+      context: ../frontend
+      args:
+        BACKEND_API_ORIGIN: http://backend:3001
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: production
+      BACKEND_API_ORIGIN: http://backend:3001
+
+  expiry_scheduler:
+    image: curlimages/curl:8
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      JOB_SECRET: ${JOB_SECRET:?Set JOB_SECRET}
+    entrypoint: ["/bin/sh", "-c"]
+    command: >-
+      while true; do
+        curl --fail --silent --show-error --max-time 30 -X POST
+        -H "Authorization: Bearer $${JOB_SECRET}"
+        http://backend:3001/api/internal/jobs/expire-bookings || exit 1;
+        sleep 60;
+      done
+
+  web:
+    image: caddy:2
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      STAGING_DOMAIN: ${STAGING_DOMAIN:?Set STAGING_DOMAIN}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - staging_caddy_data:/data
+      - staging_caddy_config:/config
+    depends_on:
+      - frontend
+
+volumes:
+  staging_db:
+  staging_caddy_data:
+  staging_caddy_config:

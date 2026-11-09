@@ -4,13 +4,13 @@ import { successResponse, errorResponse } from '@/lib/api-response';
 import { ValidationError } from '@/server/errors';
 import { parsePagination } from '@/server/validations/pagination.validation';
 import { readJsonBody } from '@/lib/api-request';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 
 const bookingStatuses = new Set(['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'REVISION_REQUESTED', 'AWAITING_APPROVAL', 'AWAITING_PAYMENT', 'CONFIRMED', 'REJECTED', 'CANCELLED', 'COMPLETED', 'EXPIRED']);
 
 export async function POST(request) {
   try {
-    const session = await getDevelopmentSession(request);
+    const session = await resolveSession(request);
     const body = await readJsonBody(request);
 
     const parsedData = createBookingSchema.safeParse(body);
@@ -27,7 +27,7 @@ export async function POST(request) {
 
 export async function GET(request) {
   try {
-    const session = await getDevelopmentSession(request);
+    const session = await resolveSession(request);
     
     const { searchParams } = new URL(request.url);
     const { page, pageSize } = parsePagination(searchParams);

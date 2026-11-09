@@ -21,13 +21,8 @@ export const apiClient = {
   async fetchApi(endpoint, options = {}) {
     const url = `${API_BASE_URL}${endpoint}`;
     
-    // Add default headers
-    const developmentUserId = process.env.NODE_ENV === 'development'
-      ? process.env.NEXT_PUBLIC_DEV_USER_ID
-      : undefined;
     const headers = {
       'Content-Type': 'application/json',
-      ...(developmentUserId ? { 'x-user-id': developmentUserId } : {}),
       ...options.headers,
     };
 
@@ -37,8 +32,15 @@ export const apiClient = {
     };
 
     try {
+      const timeoutSignal = AbortSignal.timeout(30_000);
+      config.signal = options.signal ? AbortSignal.any([options.signal, timeoutSignal]) : timeoutSignal;
       const response = await fetch(url, config);
-      const data = await response.json();
+      let data;
+      try {
+        data = await response.json();
+      } catch {
+        throw new ApiRequestError('Layanan mengirim respons yang tidak valid. Coba lagi.', response.status);
+      }
 
       if (!response.ok) {
         throw new ApiRequestError(data.error?.message || 'API request failed', response.status, {
@@ -102,14 +104,72 @@ export function getAdminBuildings({ page = 1, pageSize = 100 } = {}) {
   return apiClient.get(`/admin/buildings?${params}`, { cache: 'no-store' });
 }
 
+export function getBuildingAssignments() {
+  return apiClient.get('/admin/assignments', { cache: 'no-store' });
+}
+
+export function getInstitutionalAccount(email) {
+  return apiClient.get(`/admin/accounts?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
+}
+
+export function authorizeInstitutionalAccount(data) {
+  return apiClient.post('/admin/accounts', data);
+}
+
+export function setInstitutionalAccountActive(id, data) {
+  return apiClient.fetchApi(`/admin/accounts/${encodeURIComponent(id)}`, {
+    method: 'PATCH', body: JSON.stringify(data)
+  });
+}
+
+export function createBuildingAssignment(data) {
+  return apiClient.post('/admin/assignments', data);
+}
+
+export function removeBuildingAssignment(id) {
+  return apiClient.delete(`/admin/assignments/${encodeURIComponent(id)}`);
+}
+
+export function getCurrentUser() {
+  return apiClient.get('/me', { cache: 'no-store' });
+}
+
 export function getAdminBookingSummary() {
   return apiClient.get('/admin/bookings/summary', { cache: 'no-store' });
 }
 
-export function getAdminBookings({ page = 1, pageSize = 20, status, category, search, sort } = {}) {
+export function getAdminTraffic({ period = '7d', startDate, endDate } = {}) {
+  const params = new URLSearchParams({ period });
+  if (period === 'custom') {
+    params.set('startDate', startDate || '');
+    params.set('endDate', endDate || '');
+  }
+  return apiClient.get(`/admin/traffic?${params}`, { cache: 'no-store' });
+}
+
+export function getAdminBookings({
+  page = 1,
+  pageSize = 20,
+  status,
+  statusGroup,
+  handoverStage,
+  bookingType,
+  category,
+  buildingId,
+  startDate,
+  endDate,
+  search,
+  sort
+} = {}) {
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   if (status) params.set('status', status);
+  if (statusGroup) params.set('statusGroup', statusGroup);
+  if (handoverStage) params.set('handoverStage', handoverStage);
+  if (bookingType) params.set('bookingType', bookingType);
   if (category) params.set('category', category);
+  if (buildingId) params.set('buildingId', buildingId);
+  if (startDate) params.set('startDate', startDate);
+  if (endDate) params.set('endDate', endDate);
   if (search) params.set('search', search);
   if (sort) params.set('sort', sort);
   return apiClient.get(`/admin/bookings?${params}`, { cache: 'no-store' });
@@ -119,8 +179,9 @@ export function getAdminBookingDetail(identifier) {
   return apiClient.get(`/admin/bookings/${encodeURIComponent(identifier)}`, { cache: 'no-store' });
 }
 
-export function getAdminUsage({ page = 1, pageSize = 20 } = {}) {
+export function getAdminUsage({ page = 1, pageSize = 20, stage = '' } = {}) {
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (stage) params.set('stage', stage);
   return apiClient.get(`/admin/usage?${params}`, { cache: 'no-store' });
 }
 
@@ -231,6 +292,14 @@ export async function getBuilding(identifier) {
   return payload.data;
 }
 
+export async function getRentalQuote(identifier, startsAt, endsAt, options = {}) {
+  const params = new URLSearchParams({ startsAt, endsAt });
+  const payload = await apiClient.get(`/buildings/${encodeURIComponent(identifier)}/quote?${params}`, {
+    cache: 'no-store', ...options
+  });
+  return payload.data;
+}
+
 export async function getBuildingTerms(identifier) {
   const payload = await apiClient.get(`/buildings/${encodeURIComponent(identifier)}/terms`, { cache: 'no-store' });
   return payload.data;
@@ -255,8 +324,8 @@ export function getMyBookingSummary() {
   return apiClient.get('/bookings/summary', { cache: 'no-store' });
 }
 
-export function getBookingDetail(identifier) {
-  return apiClient.get(`/bookings/${encodeURIComponent(identifier)}`, { cache: 'no-store' });
+export function getBookingDetail(identifier, options = {}) {
+  return apiClient.get(`/bookings/${encodeURIComponent(identifier)}`, { cache: 'no-store', ...options });
 }
 
 export function createBooking(data) {
@@ -295,19 +364,12 @@ export function getPaymentProofFileError(file) {
 }
 
 export async function uploadPaymentProof(paymentId, file) {
-  const developmentUserId = process.env.NODE_ENV === 'development'
-    ? process.env.NEXT_PUBLIC_DEV_USER_ID
-    : undefined;
-  if (!developmentUserId) {
-    throw new ApiRequestError('Unggah bukti pembayaran hanya tersedia pada konfigurasi development.', 403);
-  }
   const fileError = getPaymentProofFileError(file);
   if (fileError) throw new ApiRequestError(fileError, 400);
   const body = new FormData();
   body.append('file', file);
   const response = await fetch(`${API_BASE_URL}/payments/${encodeURIComponent(paymentId)}/proof`, {
     method: 'POST',
-    headers: { 'x-user-id': developmentUserId },
     body
   });
   let payload;
@@ -326,14 +388,7 @@ export async function uploadPaymentProof(paymentId, file) {
 }
 
 export async function downloadPaymentProof(paymentId) {
-  const developmentUserId = process.env.NODE_ENV === 'development'
-    ? process.env.NEXT_PUBLIC_DEV_USER_ID
-    : undefined;
-  if (!developmentUserId) {
-    throw new ApiRequestError('Unduh bukti pembayaran hanya tersedia pada konfigurasi development.', 403);
-  }
   const response = await fetch(`${API_BASE_URL}/payments/${encodeURIComponent(paymentId)}/proof`, {
-    headers: { 'x-user-id': developmentUserId },
     cache: 'no-store'
   });
   if (!response.ok) {
@@ -356,24 +411,17 @@ export function getMyPendingApprovals({ page = 1, pageSize = 20 } = {}) {
   return apiClient.get(`/approvals?${params}`, { cache: 'no-store' });
 }
 
-export function decideApproval(identifier, decision, note) {
+export function decideApproval(identifier, decision, note, paymentDueAt) {
   const endpoint = decision === 'REJECT' ? 'reject' : 'approve';
   return apiClient.post(`/bookings/${encodeURIComponent(identifier)}/${endpoint}`,
-    decision === 'REJECT' ? { reason: note } : { note });
+    decision === 'REJECT' ? { reason: note } : { note, ...(paymentDueAt ? { paymentDueAt } : {}) });
 }
 
 export async function uploadStudentDocument(identifier, file) {
-  const developmentUserId = process.env.NODE_ENV === 'development'
-    ? process.env.NEXT_PUBLIC_DEV_USER_ID
-    : undefined;
-  if (!developmentUserId) {
-    throw new ApiRequestError('Unggah berkas hanya tersedia pada konfigurasi development.', 403);
-  }
   const body = new FormData();
   body.append('file', file);
   const response = await fetch(`${API_BASE_URL}/bookings/${encodeURIComponent(identifier)}/documents`, {
     method: 'POST',
-    headers: { 'x-user-id': developmentUserId },
     body
   });
   let payload;
@@ -392,14 +440,7 @@ export async function uploadStudentDocument(identifier, file) {
 }
 
 export async function downloadStudentDocument(bookingId, documentId) {
-  const developmentUserId = process.env.NODE_ENV === 'development'
-    ? process.env.NEXT_PUBLIC_DEV_USER_ID
-    : undefined;
-  if (!developmentUserId) {
-    throw new ApiRequestError('Unduh berkas hanya tersedia pada konfigurasi development.', 403);
-  }
   const response = await fetch(`${API_BASE_URL}/bookings/${encodeURIComponent(bookingId)}/documents/${encodeURIComponent(documentId)}`, {
-    headers: { 'x-user-id': developmentUserId },
     cache: 'no-store'
   });
   if (!response.ok) {

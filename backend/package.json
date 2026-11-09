@@ -11,19 +11,31 @@
     "test:unit": "node --test test/*.test.js",
     "test:integration": "node test/integration.dev.mjs",
     "test:expiry": "tsx --tsconfig jsconfig.json test/booking-expiry.dev.mjs",
+    "test:rate-limit": "node test/assistant-rate-limit.dev.mjs",
+    "test:traffic-isolated": "tsx --tsconfig jsconfig.json scripts/verify-traffic-isolated.mjs",
     "booking:expire": "tsx --tsconfig jsconfig.json ../scripts/expire-overdue-bookings.mjs",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
     "db:deploy": "prisma migrate deploy",
+    "db:verify-isolated": "node scripts/verify-migrations-isolated.mjs",
+    "db:verify-routing-isolated": "node --experimental-strip-types scripts/verify-schema-routing-isolated.mjs",
+    "test:auth-isolated": "node scripts/verify-auth-isolated.mjs",
+    "test:booking-isolated": "tsx --tsconfig jsconfig.json scripts/verify-booking-consistency-isolated.mjs",
+    "test:payment-isolated": "tsx --tsconfig jsconfig.json scripts/verify-payment-hold-isolated.mjs",
     "db:seed": "prisma db seed",
+    "admin:provision": "node scripts/provision-household-admin.mjs",
     "postinstall": "prisma generate"
   },
   "dependencies": {
     "@ai-sdk/google": "^4.0.93",
+    "@aws-sdk/client-s3": "^3.1161.0",
+    "@better-auth/prisma-adapter": "^1.7.15",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
     "ai": "^7.0.137",
-    "next": "16.4.0",
+    "better-auth": "^1.7.15",
+    "next": "16.4.1",
+    "nodemailer": "^10.3.1",
     "pg": "^8.16.3",
     "react": "19.3.0",
     "react-dom": "19.3.0",
@@ -32,13 +44,20 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "eslint": "^9",
-    "eslint-config-next": "16.4.0",
+    "eslint-config-next": "16.4.1",
     "prisma": "7.10.0",
     "tailwindcss": "^4",
     "tsx": "^4.20.6"
   },
   "overrides": {
     "mysql2": "3.24.5",
-    "deepmerge-ts": "8.0.2"
+    "deepmerge-ts": "8.0.2",
+    "minimatch": "^11.0.3"
+  },
+  "allowScripts": {
+    "@prisma/engines@7.10.0": true,
+    "esbuild@0.28.2": true,
+    "prisma@7.10.0": true,
+    "unrs-resolver@1.12.2": true
   }
 }

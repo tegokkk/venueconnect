@@ -14,11 +14,11 @@ const prisma = new PrismaClient({ adapter });
 
 async function main() {
   const roles = [
-    ['ADMIN', 'Administrator'],
-    ['APPROVER', 'Approver'],
-    ['PAYMENT_VERIFIER', 'Payment verifier'],
-    ['BUILDING_OFFICER', 'Building officer'],
-    ['MEMBER', 'Member']
+    ['ADMIN', 'Pengelola (Rumah Tangga)'],
+    ['APPROVER', 'Kewenangan Persetujuan Pengelola Rumah Tangga'],
+    ['PAYMENT_VERIFIER', 'BLU (Badan Layanan Umum)'],
+    ['BUILDING_OFFICER', 'Penjaga Gedung (Pemegang Kunci)'],
+    ['MEMBER', 'Pemohon (Sivitas Akademika & Masyarakat Umum)']
   ];
   const roleIds = {};
   for (const [name, description] of roles) {
@@ -31,25 +31,26 @@ async function main() {
   }
 
   const demoUsers = [
-    { email: 'admin@polinela.ac.id', name: 'Admin Demo', userType: 'INTERNAL', accountCategory: null, role: 'ADMIN' },
-    { email: 'mahasiswa@students.polinela.ac.id', name: 'Mahasiswa Demo', userType: 'INTERNAL', accountCategory: 'MAHASISWA', role: 'MEMBER' },
-    { email: 'pegawai-demo@polinela.ac.id', name: 'Pegawai Demo', userType: 'INTERNAL', accountCategory: 'DOSEN_PEGAWAI', role: 'MEMBER' },
-    { email: 'publik-demo@example.invalid', name: 'Penyewa Demo', userType: 'EXTERNAL', accountCategory: 'UMUM', role: 'MEMBER' },
-    { email: 'approver-demo@polinela.ac.id', name: 'Approver Demo', userType: 'INTERNAL', accountCategory: null, role: 'APPROVER' },
-    { email: 'verifier-demo@polinela.ac.id', name: 'Verifier Demo', userType: 'INTERNAL', accountCategory: null, role: 'PAYMENT_VERIFIER' },
-    { email: 'petugas-demo@polinela.ac.id', name: 'Petugas Gedung Demo', userType: 'INTERNAL', accountCategory: null, role: 'BUILDING_OFFICER' }
+    { email: 'admin@polinela.ac.id', name: 'Pengelola (Rumah Tangga)', userType: 'INTERNAL', accountCategory: null, operatorUnit: 'SUBBAGIAN_RUMAH_TANGGA', roles: ['ADMIN', 'APPROVER'] },
+    { email: 'blu@polinela.ac.id', name: 'BLU (Badan Layanan Umum)', userType: 'INTERNAL', accountCategory: null, operatorUnit: 'BLU_POLINELA', roles: ['PAYMENT_VERIFIER'] },
+    { email: 'penjaga@polinela.ac.id', name: 'Penjaga Gedung', userType: 'INTERNAL', accountCategory: null, operatorUnit: 'PENJAGA_GEDUNG', roles: ['BUILDING_OFFICER'] },
+    { email: 'mahasiswa@students.polinela.ac.id', name: 'Sivitas Akademika (Mahasiswa)', userType: 'INTERNAL', accountCategory: 'MAHASISWA', roles: ['MEMBER'] },
+    { email: 'sivitas@polinela.ac.id', name: 'Sivitas Akademika (Dosen dan Teknisi)', userType: 'INTERNAL', accountCategory: 'DOSEN_PEGAWAI', roles: ['MEMBER'] },
+    { email: 'umum@gmail.com', name: 'Masyarakat Umum', userType: 'EXTERNAL', accountCategory: 'UMUM', roles: ['MEMBER'] }
   ];
-  for (const { role, ...data } of demoUsers) {
+  for (const { roles: userRoles, ...data } of demoUsers) {
     const user = await prisma.user.upsert({
       where: { email: data.email },
-      update: { ...data, isActive: true },
-      create: { ...data, isActive: true }
+      update: { ...data, isActive: true, emailVerified: true },
+      create: { ...data, isActive: true, emailVerified: true }
     });
-    await prisma.userRole.upsert({
-      where: { userId_roleId: { userId: user.id, roleId: roleIds[role] } },
-      update: {},
-      create: { userId: user.id, roleId: roleIds[role] }
-    });
+    for (const r of userRoles) {
+      await prisma.userRole.upsert({
+        where: { userId_roleId: { userId: user.id, roleId: roleIds[r] } },
+        update: {},
+        create: { userId: user.id, roleId: roleIds[r] }
+      });
+    }
   }
 
   // Empat gedung awal untuk peminjaman; GSG juga dapat disewa. Ruang lain berasal
@@ -81,6 +82,21 @@ async function main() {
       update: { ...building, isActive: true },
       create: { ...building, isActive: true }
     });
+  }
+
+  for (const [email, role] of [
+    ['admin@polinela.ac.id', 'APPROVER'],
+    ['penjaga@polinela.ac.id', 'BUILDING_OFFICER']
+  ]) {
+    const user = await prisma.user.findUniqueOrThrow({ where: { email }, select: { id: true } });
+    const assignedBuildings = await prisma.building.findMany({ where: { isActive: true }, select: { id: true } });
+    for (const building of assignedBuildings) {
+      await prisma.buildingAssignment.upsert({
+        where: { userId_buildingId_role: { userId: user.id, buildingId: building.id, role } },
+        update: {},
+        create: { userId: user.id, buildingId: building.id, role }
+      });
+    }
   }
 
   // Tarif dari SK 1185/PL15/KPTS/2026, hanya kategori luar kampus. Diktum KEDUA

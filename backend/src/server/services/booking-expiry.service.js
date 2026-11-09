@@ -37,8 +37,15 @@ export class BookingExpiryService {
         throw new ConflictError(`Cannot expire booking with status ${booking.status}. Only AWAITING_PAYMENT bookings can expire.`);
       }
 
+      if (!force && !booking.paymentDueAt) {
+        throw new ConflictError('A payment deadline is required for automatic expiry');
+      }
       if (!force && booking.paymentDueAt && new Date(booking.paymentDueAt) > new Date(cutoff)) {
         throw new ConflictError('Payment deadline has not passed yet');
+      }
+      if (!force && booking.payments.some((payment) => payment.status === 'PENDING_VERIFICATION'
+        && payment.proofUploadedAt && payment.proofUploadedAt <= booking.paymentDueAt)) {
+        return { booking, awaitingVerification: true };
       }
 
       // Expire any pending payment records
@@ -107,6 +114,9 @@ export class BookingExpiryService {
     if (result.alreadyExpired) {
       return { expired: false, alreadyExpired: true, booking: toBookingDto(result.booking) };
     }
+    if (result.awaitingVerification) {
+      return { expired: false, awaitingVerification: true, booking: toBookingDto(result.booking) };
+    }
 
     await createNotificationSafely({
       userId: result.requesterId,
@@ -135,6 +145,7 @@ export class BookingExpiryService {
     });
 
     const expiredBookingIds = [];
+    const heldForVerificationIds = [];
     const errors = [];
 
     for (const item of overdueBookings) {
@@ -146,6 +157,8 @@ export class BookingExpiryService {
         });
         if (res.expired) {
           expiredBookingIds.push(item.id);
+        } else if (res.awaitingVerification) {
+          heldForVerificationIds.push(item.id);
         }
       } catch (err) {
         errors.push({ id: item.id, error: err.message });
@@ -156,6 +169,8 @@ export class BookingExpiryService {
       totalFound: overdueBookings.length,
       expiredCount: expiredBookingIds.length,
       expiredBookingIds,
+      heldForVerificationCount: heldForVerificationIds.length,
+      heldForVerificationIds,
       failedCount: errors.length,
       errors: errors.length > 0 ? errors : undefined,
       cutoff: new Date(cutoff).toISOString()

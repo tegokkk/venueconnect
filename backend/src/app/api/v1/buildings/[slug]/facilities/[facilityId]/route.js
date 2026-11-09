@@ -1,14 +1,14 @@
 import { z } from 'zod';
 import { facilityService } from '@/server/services/facility.service';
 import { updateBuildingFacilitySchema } from '@/server/validations/facility.validation';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { readJsonBody } from '@/lib/api-request';
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { ValidationError } from '@/server/errors';
 
 export async function PATCH(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN']);
     const { slug, facilityId } = await params;
     if (!z.string().uuid().safeParse(facilityId).success) {
       throw new ValidationError('Facility id must be a UUID');
@@ -32,7 +32,7 @@ export async function PATCH(request, { params }) {
 
 export async function DELETE(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN']);
     const { slug, facilityId } = await params;
     if (!z.string().uuid().safeParse(facilityId).success) {
       throw new ValidationError('Facility id must be a UUID');

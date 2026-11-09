@@ -2,6 +2,16 @@
 
 Dokumen ini mencatat perbaikan dan pemeriksaan lokal untuk task list utama terkait kondisi gagal (#103), aksesibilitas (#105), serta perangkat mobile dan kegagalan alur (#129). Ini bukan hasil UAT atau audit aksesibilitas formal.
 
+## Tindak lanjut kode — 14 Oktober 2026
+
+- Dialog konfirmasi penyelesaian penggunaan di `UsagePanel` kini memindahkan fokus ke tombol Batal saat dibuka, membatasi Tab di dalam dialog, mengembalikan fokus saat dialog ditutup, dan mengaitkan uraian melalui `aria-describedby`. Escape tetap menutup dialog hanya ketika aksi tidak sedang diproses.
+- Smoke browser pada viewport 390 × 844 untuk `/`, `/gedung`, `/masuk`, `/bantuan`, `/pinjam/gedung-gsg?purpose=loan`, dan `/jadwal`: seluruhnya mempertahankan satu landmark `main`, tidak memiliki overflow horizontal, serta semua input/select/textarea yang terlihat memiliki label aksesibel. Console browser tidak mencatat error atau warning.
+- Pada wizard, melanjutkan sebagai mahasiswa tanpa PDF memindahkan fokus ke field PDF dan mengumumkan validasi; beralih ke dosen/pegawai lalu melanjutkan memindahkan fokus ke judul “Detail kegiatan”; tinjauan field kosong memindahkan fokus ke “Nama kegiatan” dan menandai tiga field invalid. Tidak ada pengajuan atau file yang dikirim.
+- Respons kalender publik development memuat hanya `buildingId`, rentang tanggal, `unavailableSlots`, dan `isAvailable`; pemeriksaan payload tidak menemukan nama acara, pemohon, email, telepon, atau referensi booking.
+- Verifikasi kode 14 Oktober: `npm run test:unit` (9/9 lulus), `npm run test:expiry` (lulus dan data uji dibersihkan), build dan lint backend/frontend lulus. Integrasi penuh tidak diulang karena skrip development saat ini memang mempertahankan booking dan lampiran uji di database lokal.
+- Konfigurasi AI development saat ini nonaktif dan tidak memiliki API key; provider nyata, kegagalan notifikasi, transaksi mobile lengkap, seluruh dialog operator, pembaca layar, serta audit kontras belum diverifikasi. Task audit state/aksesibilitas/UAT tetap terbuka.
+- Pemeriksaan lanjutan 15 Oktober: `/admin/gedung` dan `/admin/handover` menampilkan respons akses tidak berwenang untuk identitas development yang sedang dikonfigurasi. Dialog operator tidak dapat diuji lewat alur UI sampai tersedia akun development dengan role yang sesuai; tidak ada identitas/role yang diganti selama pemeriksaan.
+
 ## Perbaikan
 
 - Layout akar mempertahankan satu landmark `main` dengan target tautan “Lewati ke konten utama”. `main` yang bersarang pada layout anggota/operator dan halaman detail, jadwal, pengajuan, notifikasi, error, serta 404 diganti dengan `div`.

@@ -1,0 +1,45 @@
+name: CI
+on:
+  push:
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://venueconnect:ci-only@localhost:5432/venueconnect_ci?schema=public
+      BETTER_AUTH_SECRET: ci-build-only-secret-with-more-than-32-characters
+      BETTER_AUTH_URL: http://localhost:3000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Backend dependencies
+        run: npm ci
+        working-directory: backend
+      - name: Frontend dependencies
+        run: npm ci
+        working-directory: frontend
+      - name: Backend schema and unit tests
+        run: npm run db:generate && npx prisma validate && npm run test:unit
+        working-directory: backend
+      - name: Frontend calendar tests
+        run: node --test test/*.test.mjs
+        working-directory: frontend
+      - name: Lint backend
+        run: npm run lint
+        working-directory: backend
+      - name: Lint frontend
+        run: npm run lint
+        working-directory: frontend
+      - name: Build backend
+        run: npm run build
+        working-directory: backend
+      - name: Build frontend
+        run: npm run build
+        working-directory: frontend

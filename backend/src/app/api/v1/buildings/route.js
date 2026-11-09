@@ -6,7 +6,7 @@ import { parseBuildingCatalogFilters } from '@/server/validations/building.valid
 import { ValidationError } from '@/server/errors';
 import { createBuildingSchema } from '@/server/validations/building-admin.validation';
 import { readJsonBody } from '@/lib/api-request';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 
 export async function GET(request) {
   await connection();
@@ -40,7 +40,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN']);
     const parsed = createBuildingSchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {
       throw new ValidationError('Invalid building data', parsed.error.format());

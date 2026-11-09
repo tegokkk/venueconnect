@@ -75,7 +75,8 @@ export class BookingDocumentService {
       where: { id: documentId, bookingId },
       select: { storageKey: true, booking: { select: { requesterId: true } } }
     });
-    if (!document || (document.booking.requesterId !== actor.id && !actor.roles.includes('ADMIN'))) {
+    const canOperatorRead = actor.roles.includes('ADMIN') || actor.roles.includes('APPROVER');
+    if (!document || (document.booking.requesterId !== actor.id && !canOperatorRead)) {
       throw new NotFoundError('Document not found');
     }
     const content = await createStorageProvider().read(document.storageKey);

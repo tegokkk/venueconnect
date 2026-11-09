@@ -5,12 +5,12 @@ import { z } from 'zod';
 import { prisma } from '@/server/db/prisma';
 import { readJsonBody } from '@/lib/api-request';
 import { toBuildingBlockDto } from '@/server/dto/building.dto';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { parsePagination } from '@/server/validations/pagination.validation';
 
 export async function GET(request, { params }) {
   try {
-    await getDevelopmentSession(request, ['ADMIN']);
+    await resolveSession(request, ['ADMIN']);
     const { slug } = await params;
     const building = await prisma.building.findUnique({ where: { slug }, select: { id: true } });
     if (!building) throw new NotFoundError('Building not found');
@@ -34,7 +34,7 @@ const blockSchema = z.object({
 
 export async function POST(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN']);
     const { slug } = await params;
     
     const building = await prisma.building.findUnique({

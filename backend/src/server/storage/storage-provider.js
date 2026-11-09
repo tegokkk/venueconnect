@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
+import { DeleteObjectCommand, GetObjectCommand, PutObjectCommand, S3Client } from '@aws-sdk/client-s3';
 
 const STORAGE_KEY_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -56,11 +57,55 @@ export class LocalStorageProvider extends StorageProvider {
   }
 }
 
-export function createStorageProvider() {
-  if (process.env.NODE_ENV === 'production') {
-    throw new Error('Private document storage is disabled in production until approved');
+export class S3StorageProvider extends StorageProvider {
+  constructor({ bucket = process.env.STORAGE_S3_BUCKET, region = process.env.STORAGE_S3_REGION,
+    endpoint = process.env.STORAGE_S3_ENDPOINT } = {}) {
+    super();
+    if (!bucket || !region) throw new Error('Private S3 storage requires a bucket and region');
+    if (endpoint && !/^https:\/\//i.test(endpoint)) {
+      throw new Error('Private S3 storage endpoint must use HTTPS');
+    }
+    this.bucket = bucket;
+    this.client = new S3Client({
+      region,
+      ...(endpoint ? { endpoint, forcePathStyle: process.env.STORAGE_S3_PATH_STYLE === 'true' } : {})
+    });
   }
+
+  objectKey(key) {
+    if (typeof key !== 'string' || !STORAGE_KEY_PATTERN.test(key)) {
+      throw new TypeError('Invalid private storage key');
+    }
+    return `private-documents/${key}`;
+  }
+
+  async upload(content) {
+    if (!Buffer.isBuffer(content)) throw new TypeError('Storage content must be a Buffer');
+    const key = randomUUID();
+    await this.client.send(new PutObjectCommand({
+      Bucket: this.bucket,
+      Key: this.objectKey(key),
+      Body: content,
+      ContentType: 'application/octet-stream',
+      ServerSideEncryption: process.env.STORAGE_S3_SSE || 'AES256'
+    }));
+    return key;
+  }
+
+  async read(key) {
+    const response = await this.client.send(new GetObjectCommand({ Bucket: this.bucket, Key: this.objectKey(key) }));
+    if (!response.Body) throw new Error('Private document is empty');
+    return Buffer.from(await response.Body.transformToByteArray());
+  }
+
+  async delete(key) {
+    await this.client.send(new DeleteObjectCommand({ Bucket: this.bucket, Key: this.objectKey(key) }));
+  }
+}
+
+export function createStorageProvider() {
   const provider = process.env.STORAGE_PROVIDER || 'local';
-  if (provider === 'local') return new LocalStorageProvider();
+  if (provider === 's3') return new S3StorageProvider();
+  if (provider === 'local' && process.env.NODE_ENV !== 'production') return new LocalStorageProvider();
   throw new Error(`Unsupported storage provider: ${provider}`);
 }

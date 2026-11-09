@@ -29,6 +29,9 @@ export class PaymentProofService {
         if (payment.status !== 'PENDING_VERIFICATION' || payment.booking.status !== 'AWAITING_PAYMENT') {
           throw new ConflictError('Payment proof can only be changed while verification is pending');
         }
+        if (!payment.dueAt || payment.dueAt <= new Date()) {
+          throw new ConflictError('Payment proof must be uploaded before the payment deadline');
+        }
 
         newStorageKey = await storage.upload(content);
         const updated = await tx.payment.update({

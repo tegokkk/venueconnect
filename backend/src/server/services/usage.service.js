@@ -1,12 +1,45 @@
 import { prisma } from '@/server/db/prisma';
-import { ConflictError, NotFoundError } from '@/server/errors';
+import { ConflictError, ForbiddenError, NotFoundError } from '@/server/errors';
 import { recordAuditEvent } from './audit.service';
 import { createNotificationSafely } from './notification.service';
 import { lockBookingForUpdate } from '@/server/db/locks';
+import { assertBuildingAssignment, getAssignedBuildingIds } from '@/server/auth/building-scope';
 
 export class UsageService {
-  async getAdminUsage(page = 1, pageSize = 20) {
-    const where = { status: 'CONFIRMED' };
+  async getAdminUsage(page = 1, pageSize = 20, actor, stage = '') {
+    if (!actor?.id || !Array.isArray(actor.roles)) throw new ForbiddenError('A scoped operator account is required');
+    const buildingIds = !actor.roles.includes('ADMIN')
+      ? await getAssignedBuildingIds(prisma, actor.id, 'BUILDING_OFFICER') : null;
+    const now = new Date();
+    let stageWhere = {};
+    if (stage === 'WAITING_HANDOVER') {
+      stageWhere = {
+        endsAt: { gte: now },
+        usageHandover: { is: null }
+      };
+    } else if (stage === 'IN_USE') {
+      stageWhere = {
+        endsAt: { gte: now },
+        usageHandover: { is: { keyReturnedAt: null } }
+      };
+    } else if (stage === 'OVERDUE') {
+      stageWhere = {
+        endsAt: { lt: now },
+        OR: [
+          { usageHandover: { is: null } },
+          { usageHandover: { is: { keyReturnedAt: null } } }
+        ]
+      };
+    } else if (stage === 'RETURNED') {
+      stageWhere = {
+        usageHandover: { is: { keyReturnedAt: { not: null } } }
+      };
+    }
+    const where = {
+      status: 'CONFIRMED',
+      ...(buildingIds ? { buildingId: { in: buildingIds } } : {}),
+      ...stageWhere
+    };
     const [rows, total] = await Promise.all([
       prisma.booking.findMany({
         where,
@@ -17,9 +50,11 @@ export class UsageService {
           id: true,
           publicReference: true,
           bookingType: true,
+          eventName: true,
           startsAt: true,
           endsAt: true,
           status: true,
+          requester: { select: { name: true, email: true } },
           building: { select: { name: true, slug: true } },
           usageHandover: {
             select: {
@@ -42,8 +77,12 @@ export class UsageService {
     };
   }
 
-  async getUsageHistory(page = 1, pageSize = 20) {
+  async getUsageHistory(page = 1, pageSize = 20, actor) {
+    if (!actor?.id || !Array.isArray(actor.roles)) throw new ForbiddenError('A scoped operator account is required');
+    const buildingIds = !actor.roles.includes('ADMIN')
+      ? await getAssignedBuildingIds(prisma, actor.id, 'BUILDING_OFFICER') : null;
     const where = {
+      ...(buildingIds ? { buildingId: { in: buildingIds } } : {}),
       OR: [
         { status: 'COMPLETED' },
         { status: 'CONFIRMED', usageHandover: { isNot: null } }
@@ -126,6 +165,7 @@ export class UsageService {
       await lockBookingForUpdate(bookingId, tx);
       const booking = await tx.booking.findUnique({ where: { id: bookingId } });
       if (!booking) throw new NotFoundError('Booking not found');
+      await assertBuildingAssignment(tx, officerId, booking.buildingId, 'BUILDING_OFFICER');
       if (booking.status !== 'CONFIRMED') {
         throw new ConflictError('Keys can only be handed over for a confirmed booking');
       }
@@ -175,9 +215,10 @@ export class UsageService {
       await lockBookingForUpdate(bookingId, tx);
       const booking = await tx.booking.findUnique({
         where: { id: bookingId },
-        select: { requesterId: true, publicReference: true }
+        select: { requesterId: true, publicReference: true, buildingId: true }
       });
       if (!booking) throw new NotFoundError('Booking not found');
+      await assertBuildingAssignment(tx, officerId, booking.buildingId, 'BUILDING_OFFICER');
 
       const handover = await tx.usageHandover.findUnique({ where: { bookingId } });
       if (!handover) throw new NotFoundError('Key handover not found');

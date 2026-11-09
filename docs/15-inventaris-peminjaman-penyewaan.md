@@ -13,6 +13,8 @@ Sumber daftar dan nominal: [cuplikan tabel tarif pengguna](assets/tarif-penyewaa
 | Gedung Sakura | J6VJ+FW5, Hajimena, Kec. Natar, Kabupaten Lampung Selatan, Lampung 35143 | Tidak pada daftar sewa yang diberikan |
 | Gedung GSG | J6VJ+7RG, Hajimena, Kec. Natar, Kabupaten Lampung Selatan, Lampung 35143 | Ya, gedung yang sama |
 
+Foto referensi development untuk Gedung Sakura, CB, dan QB diberikan pengguna pada 30 Oktober 2026 dan dipasang pada kartu serta halaman detail gedung sesuai pemetaan tersebut. Foto ini belum menjadi pengesahan izin publikasi produksi.
+
 Harga sewa luar kampus tidak ditampilkan pada kartu atau detail dalam konteks peminjaman. Peminjaman internal tidak mengambil snapshot tarif sewa.
 
 ## Penyewaan luar kampus
@@ -44,4 +46,4 @@ Harga sewa luar kampus tidak ditampilkan pada kartu atau detail dalam konteks pe
 
 ## Data yang masih perlu dikonfirmasi pemilik proses
 
-Identitas dan alamat fisik tiap ruang baru; apakah Ruang Seminar Gedung Q terkait Gedung QB; kapasitas pasti pada rentang; inventaris/foto/fasilitas; durasi dan perhitungan jam, minggu, bulan, per orang serta tambahan kursi; komponen pajak/biaya bila ada; syarat dan izin publikasi produksi.
+Identitas dan alamat fisik tiap ruang baru; apakah Ruang Seminar Gedung Q terkait Gedung QB; kapasitas pasti pada rentang; inventaris/foto/fasilitas tiap ruang baru; durasi dan perhitungan jam, minggu, bulan, per orang serta tambahan kursi; komponen pajak/biaya bila ada; syarat dan izin publikasi produksi.

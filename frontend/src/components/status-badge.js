@@ -1,21 +1,26 @@
+import { Clock, Eye, FilePenLine, ListChecks, CreditCard, CircleCheck, CircleX, Ban, CalendarX, BadgeCheck, CircleHelp, FileText } from 'lucide-react';
 import { getBookingStatusClass, getBookingStatusLabel } from '@/lib/booking-display';
 
 const icons = {
-  SUBMITTED: 'schedule',
-  UNDER_REVIEW: 'visibility',
-  REVISION_REQUESTED: 'edit_note',
-  AWAITING_APPROVAL: 'pending_actions',
-  AWAITING_PAYMENT: 'payments',
-  CONFIRMED: 'check_circle',
-  REJECTED: 'cancel',
-  CANCELLED: 'block',
-  EXPIRED: 'event_busy',
-  COMPLETED: 'task_alt'
+  DRAFT: FileText,
+  SUBMITTED: Clock,
+  UNDER_REVIEW: Eye,
+  REVISION_REQUESTED: FilePenLine,
+  AWAITING_APPROVAL: ListChecks,
+  AWAITING_PAYMENT: CreditCard,
+  CONFIRMED: CircleCheck,
+  REJECTED: CircleX,
+  CANCELLED: Ban,
+  EXPIRED: CalendarX,
+  COMPLETED: BadgeCheck
 };
 
 export default function StatusBadge({ status, className = '' }) {
-  return <span className={`inline-flex min-h-[26px] items-center gap-1 rounded-full px-2.5 py-1 text-xs font-semibold ${getBookingStatusClass(status)} ${className}`}>
-    <span className="material-symbols-outlined text-sm" aria-hidden="true">{icons[status] ?? 'help'}</span>
-    {getBookingStatusLabel(status)}
-  </span>;
+  const Icon = icons[status] ?? CircleHelp;
+  return (
+    <span className={`inline-flex min-h-[28px] items-center gap-1.5 rounded-full px-3 py-1 text-xs font-semibold leading-none ${getBookingStatusClass(status)} ${className}`}>
+      <Icon size={14} aria-hidden="true" className="shrink-0" />
+      <span>{getBookingStatusLabel(status)}</span>
+    </span>
+  );
 }

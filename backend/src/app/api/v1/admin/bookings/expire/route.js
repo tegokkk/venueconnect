@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { bookingExpiryService } from '@/server/services/booking-expiry.service';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { ValidationError } from '@/server/errors';
 import { readJsonBody } from '@/lib/api-request';
 import { successResponse, errorResponse } from '@/lib/api-response';
@@ -14,7 +14,7 @@ const expireSchema = z.object({
 
 export async function POST(request) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN']);
     const rawBody = await readJsonBody(request);
     const parsedBody = expireSchema.safeParse(rawBody ?? {});
     if (!parsedBody.success) {

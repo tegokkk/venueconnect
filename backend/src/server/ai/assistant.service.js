@@ -3,7 +3,9 @@ import { isStepCount, ToolLoopAgent, tool } from 'ai';
 import { z } from 'zod';
 import { buildingService } from '@/server/services/building.service';
 import { availabilityService } from '@/server/services/availability.service';
+import { prisma } from '@/server/db/prisma';
 import { containsSensitiveInput, createProcessRateLimiter } from './assistant-guard';
+import { createSharedAssistantRateLimiter } from './assistant-rate-limit.service';
 
 const MODEL_ID = 'gemini-3.1-flash-lite';
 const MAX_STEPS = 5;
@@ -120,6 +122,10 @@ export class AssistantRateLimitError extends Error {
 }
 
 const checkProcessRateLimit = createProcessRateLimiter();
+const rateLimitHashSecret = process.env.AI_RATE_LIMIT_HASH_SECRET;
+const checkSharedRateLimit = typeof rateLimitHashSecret === 'string' && Buffer.byteLength(rateLimitHashSecret, 'utf8') >= 32
+  ? createSharedAssistantRateLimiter({ prisma, secret: rateLimitHashSecret })
+  : null;
 
 export class AssistantPrivacyError extends Error {
   constructor() {
@@ -130,12 +136,24 @@ export class AssistantPrivacyError extends Error {
 
 export async function askAssistant(message, request) {
   const enabled = process.env.AI_ASSISTANT_ENABLED === 'true';
-  const productionRateLimitReady = process.env.NODE_ENV !== 'production' || process.env.AI_RATE_LIMITING_CONFIGURED === 'true';
+  const productionRateLimitReady = process.env.NODE_ENV !== 'production' || (
+    process.env.AI_RATE_LIMITING_CONFIGURED === 'true' && Boolean(checkSharedRateLimit)
+  );
   if (!enabled || !process.env.GEMINI_API_KEY || !productionRateLimitReady) {
     throw new AssistantUnavailableError();
   }
 
-  const retryAfterSeconds = checkProcessRateLimit(request);
+  let retryAfterSeconds;
+  if (process.env.NODE_ENV === 'production') {
+    try {
+      retryAfterSeconds = await checkSharedRateLimit(request);
+    } catch {
+      // Fail closed when the cross-instance limiter cannot reach its shared store.
+      throw new AssistantUnavailableError();
+    }
+  } else {
+    retryAfterSeconds = checkProcessRateLimit(request);
+  }
   if (retryAfterSeconds !== null) throw new AssistantRateLimitError(retryAfterSeconds);
 
   const normalizedMessage = message.trim();

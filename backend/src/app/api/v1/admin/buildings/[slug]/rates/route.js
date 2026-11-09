@@ -1,7 +1,7 @@
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { readJsonBody } from '@/lib/api-request';
 import { NotFoundError, ValidationError } from '@/server/errors';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { prisma } from '@/server/db/prisma';
 import { buildingRateService } from '@/server/services/building-rate.service';
 import { createBuildingRateSchema } from '@/server/validations/building-rate.validation';
@@ -9,7 +9,7 @@ import { parsePagination } from '@/server/validations/pagination.validation';
 
 export async function GET(request, { params }) {
   try {
-    await getDevelopmentSession(request, ['ADMIN']);
+    await resolveSession(request, ['ADMIN', 'PAYMENT_VERIFIER']);
     const { slug } = await params;
     const building = await prisma.building.findUnique({ where: { slug }, select: { id: true } });
     if (!building) throw new NotFoundError('Building not found');
@@ -24,7 +24,7 @@ export async function GET(request, { params }) {
 
 export async function POST(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN', 'PAYMENT_VERIFIER']);
     const { slug } = await params;
     const building = await prisma.building.findUnique({ where: { slug }, select: { id: true } });
     if (!building) throw new NotFoundError('Building not found');

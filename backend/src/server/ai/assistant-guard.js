@@ -19,7 +19,7 @@ export function containsSensitiveInput(text) {
   return PERSONAL_DATA_PATTERNS.some((pattern) => pattern.test(inspectionText));
 }
 
-function clientKey(request) {
+export function getAssistantClientKey(request) {
   // Forwarded headers are client-controlled unless an ingress overwrites them.
   // A global process ceiling below keeps forged IPs from bypassing the limiter.
   const raw = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
@@ -51,7 +51,7 @@ export function createProcessRateLimiter({
       nextCleanupAt = now + cleanupIntervalMs;
     }
 
-    const key = clientKey(request);
+    const key = getAssistantClientKey(request);
     const recent = (byClient.get(key) ?? []).filter((timestamp) => now - timestamp < windowMs);
     if (recent.length >= maxPerClient) {
       return Math.max(1, Math.ceil((windowMs - (now - recent[0])) / 1000));

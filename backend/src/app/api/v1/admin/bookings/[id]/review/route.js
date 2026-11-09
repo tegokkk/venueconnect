@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { approvalService } from '@/server/services/approval.service';
 import { operatorReviewService } from '@/server/services/operator-review.service';
 import { toBookingDto } from '@/server/dto/booking.dto';
@@ -17,7 +17,7 @@ const reviewSchema = z.object({
 
 export async function POST(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN']);
     const { id } = await params;
     if (!z.string().uuid().safeParse(id).success) {
       throw new ValidationError('Booking id must be a UUID');

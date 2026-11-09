@@ -3,11 +3,11 @@ import { successResponse, errorResponse } from '@/lib/api-response';
 import { NotFoundError, ValidationError } from '@/server/errors';
 import { toBookingDto } from '@/server/dto/booking.dto';
 import { z } from 'zod';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 
 export async function GET(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request);
+    const session = await resolveSession(request);
     const { id } = await params;
     if (!z.string().uuid().safeParse(id).success) {
       throw new ValidationError('Booking id must be a UUID');

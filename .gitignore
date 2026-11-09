@@ -19,6 +19,10 @@ dist/
 *.tsbuildinfo
 next-env.d.ts
 
+# Python tooling caches
+__pycache__/
+*.py[cod]
+
 # Storage & Temporary
 /backend/storage/private/
 tmp/

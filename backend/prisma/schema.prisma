@@ -7,6 +7,23 @@ datasource db {
   provider = "postgresql"
 }
 
+// Anonymous browser identifiers only; no account IDs, IPs, or raw URLs.
+model WebsiteTrafficState {
+  id          Int      @id @default(1)
+  activatedAt DateTime @default(now()) @db.Timestamptz
+}
+
+model WebsitePageView {
+  eventId   String   @id @db.Uuid
+  visitorId String   @db.Uuid
+  sessionId String   @db.Uuid
+  path      String
+  createdAt DateTime @default(now()) @db.Timestamptz
+
+  @@index([createdAt])
+  @@index([visitorId, createdAt])
+}
+
 enum UserType {
   INTERNAL
   EXTERNAL
@@ -70,10 +87,13 @@ enum AudienceType {
 model User {
   id        String   @id @default(uuid()) @db.Uuid
   email     String   @unique
+  emailVerified Boolean @default(false)
+  image     String?
   name      String
   phone     String?
   userType  UserType
   accountCategory ApplicantCategory?
+  operatorUnit String?
   isActive  Boolean  @default(true)
   createdAt DateTime @default(now()) @db.Timestamptz
   updatedAt DateTime @updatedAt @db.Timestamptz
@@ -90,6 +110,61 @@ model User {
   assignedApprovalSteps ApprovalStep[]         @relation("ApprovalAssignee")
   verifiedPayments      Payment[]              @relation("PaymentVerifier")
   bookingStatusChanges  BookingStatusHistory[] @relation("StatusHistoryActor")
+  authSessions          AuthSession[]
+  authAccounts          AuthAccount[]
+  buildingAssignments   BuildingAssignment[]
+}
+
+model AuthSession {
+  id        String   @id @db.Uuid
+  expiresAt DateTime @db.Timestamptz
+  token     String   @unique
+  createdAt DateTime @default(now()) @db.Timestamptz
+  updatedAt DateTime @updatedAt @db.Timestamptz
+  ipAddress String?
+  userAgent String?
+  userId    String   @db.Uuid
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model AuthAccount {
+  id                    String    @id @db.Uuid
+  accountId             String
+  providerId            String
+  userId                String    @db.Uuid
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime? @db.Timestamptz
+  refreshTokenExpiresAt DateTime? @db.Timestamptz
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now()) @db.Timestamptz
+  updatedAt             DateTime  @updatedAt @db.Timestamptz
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@unique([providerId, accountId])
+}
+
+model AuthVerification {
+  id         String   @id @db.Uuid
+  identifier String
+  value      String
+  expiresAt  DateTime @db.Timestamptz
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  updatedAt  DateTime @updatedAt @db.Timestamptz
+
+  @@index([identifier])
+}
+
+model AuthRateLimit {
+  id          String @id @db.Uuid
+  key         String @unique
+  count       Int
+  lastRequest BigInt
 }
 
 model Role {
@@ -132,6 +207,20 @@ model Building {
   rates      BuildingRate[]
   bookings   Booking[]
   blocks     BuildingBlock[]
+  operatorAssignments BuildingAssignment[]
+}
+
+model BuildingAssignment {
+  id         String   @id @default(uuid()) @db.Uuid
+  userId     String   @db.Uuid
+  buildingId String   @db.Uuid
+  role       RoleType
+  createdAt  DateTime @default(now()) @db.Timestamptz
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  building   Building @relation(fields: [buildingId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, buildingId, role])
+  @@index([buildingId, role])
 }
 
 model Facility {
@@ -167,8 +256,8 @@ model BuildingRate {
   validFrom    DateTime     @db.Timestamptz
   validUntil   DateTime?    @db.Timestamptz
   isActive     Boolean      @default(true)
-    isBookable   Boolean      @default(true)
-    maxDurationMinutes Int?
+  isBookable   Boolean      @default(true)
+  maxDurationMinutes Int?
   approvedById String?      @db.Uuid
   createdAt    DateTime     @default(now()) @db.Timestamptz
   updatedAt    DateTime     @updatedAt @db.Timestamptz
@@ -189,6 +278,9 @@ model Booking {
   applicantCategory  ApplicantCategory?
   eventName          String
   eventDescription   String?
+  requestedFacilities Json?
+  requestKey         String?       @db.Uuid
+  requestHash        String?
   startsAt           DateTime      @db.Timestamptz
   endsAt             DateTime      @db.Timestamptz
   attendeeCount      Int?
@@ -212,6 +304,7 @@ model Booking {
   @@index([buildingId, startsAt, endsAt, status])
   @@index([requesterId, createdAt])
   @@index([applicantCategory, status])
+  @@unique([requesterId, requestKey])
 }
 
 model ApprovalStep {
@@ -257,7 +350,7 @@ model Payment {
   verifiedById String?       @db.Uuid
   verifiedAt   DateTime?     @db.Timestamptz
   dueAt        DateTime?     @db.Timestamptz
-  // Bukti transfer development disimpan privat; retensi dan backup produksi menunggu kebijakan BLU/TI.
+  // Bukti transfer disimpan privat; retensi dan backup mengikuti kebijakan BLU/TI.
   proofStorageKey String?
   proofFileName String?
   proofFileSize Int?

@@ -1,13 +1,13 @@
 import { facilityService } from '@/server/services/facility.service';
 import { attachFacilitySchema } from '@/server/validations/facility.validation';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { readJsonBody } from '@/lib/api-request';
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { ValidationError } from '@/server/errors';
 
 export async function POST(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN']);
     const { slug } = await params;
     const parsed = attachFacilitySchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {

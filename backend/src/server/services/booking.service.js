@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '@/server/db/prisma';
 import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { availabilityService } from './availability.service';
@@ -9,37 +9,283 @@ import { lockBookingForUpdate } from '@/server/db/locks';
 import { isApplicantCategoryAllowed } from '@/server/validations/applicant-category.validation';
 
 export class BookingService {
-  async getAdminOverview() {
-    const grouped = await prisma.booking.groupBy({
-      by: ['status'],
-      _count: { _all: true }
+  async getRentalQuote(buildingId, startsAtInput, endsAtInput) {
+    const startsAt = new Date(startsAtInput);
+    const endsAt = new Date(endsAtInput);
+    if (!Number.isFinite(startsAt.getTime()) || !Number.isFinite(endsAt.getTime()) || startsAt <= new Date() || endsAt <= startsAt) {
+      throw new ValidationError('A future start and a later end time are required');
+    }
+    const building = await prisma.building.findFirst({
+      where: { id: buildingId, isActive: true, publicRentalEnabled: true }, select: { id: true }
     });
+    if (!building) throw new NotFoundError('Building not found');
+    const rate = await prisma.buildingRate.findFirst({
+      where: {
+        buildingId, isActive: true, isBookable: true, audienceType: 'EXTERNAL',
+        validFrom: { lte: startsAt }, OR: [{ validUntil: null }, { validUntil: { gt: startsAt } }]
+      },
+      orderBy: [{ validFrom: 'desc' }, { id: 'asc' }]
+    });
+    if (!rate || (rate.maxDurationMinutes != null && endsAt.getTime() - startsAt.getTime() > rate.maxDurationMinutes * 60_000)) {
+      throw new ValidationError('No bookable rate applies to the selected date and duration');
+    }
+    return {
+      id: rate.id, name: rate.name, amount: rate.amount.toString(), currency: rate.currency,
+      unit: rate.unit, maxDurationMinutes: rate.maxDurationMinutes, updatedAt: rate.updatedAt.toISOString()
+    };
+  }
+
+  async getAdminOverview() {
+    const now = new Date();
+    const wibOffsetMs = 7 * 60 * 60 * 1000;
+    const wibNow = new Date(now.getTime() + wibOffsetMs);
+    const startOfTodayWib = new Date(
+      Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), wibNow.getUTCDate(), 0, 0, 0, 0) - wibOffsetMs
+    );
+    const endOfTodayWib = new Date(
+      Date.UTC(wibNow.getUTCFullYear(), wibNow.getUTCMonth(), wibNow.getUTCDate(), 23, 59, 59, 999) - wibOffsetMs
+    );
+
+    const [
+      grouped,
+      groupedByType,
+      handoverTodayCount,
+      inUseCount,
+      overdueReturnCount,
+      upcomingBookings,
+      attentionBookings,
+      recentActivity
+    ] = await Promise.all([
+      prisma.booking.groupBy({
+        by: ['status'],
+        _count: { _all: true }
+      }),
+      prisma.booking.groupBy({
+        by: ['bookingType'],
+        where: { status: { not: 'DRAFT' } },
+        _count: { _all: true }
+      }),
+      prisma.booking.count({
+        where: {
+          status: 'CONFIRMED',
+          startsAt: { lte: endOfTodayWib },
+          endsAt: { gte: startOfTodayWib },
+          usageHandover: { is: null }
+        }
+      }),
+      prisma.booking.count({
+        where: {
+          status: 'CONFIRMED',
+          usageHandover: {
+            is: {
+              keyReturnedAt: null
+            }
+          }
+        }
+      }),
+      prisma.booking.count({
+        where: {
+          status: 'CONFIRMED',
+          endsAt: { lt: now },
+          OR: [
+            { usageHandover: { is: null } },
+            { usageHandover: { is: { keyReturnedAt: null } } }
+          ]
+        }
+      }),
+      prisma.booking.findMany({
+        where: {
+          status: { in: ['CONFIRMED', 'AWAITING_PAYMENT', 'AWAITING_APPROVAL', 'SUBMITTED'] },
+          endsAt: { gte: now }
+        },
+        orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
+        take: 6,
+        select: {
+          id: true,
+          publicReference: true,
+          bookingType: true,
+          applicantCategory: true,
+          eventName: true,
+          startsAt: true,
+          endsAt: true,
+          status: true,
+          building: { select: { id: true, name: true, slug: true } },
+          requester: { select: { id: true, name: true, email: true } },
+          usageHandover: { select: { keyGivenAt: true, keyReturnedAt: true } }
+        }
+      }),
+      prisma.booking.findMany({
+        where: {
+          OR: [
+            { status: 'CONFIRMED', endsAt: { lt: now } },
+            { status: 'SUBMITTED' },
+            { status: 'UNDER_REVIEW' },
+            { status: 'AWAITING_PAYMENT' }
+          ]
+        },
+        orderBy: [{ startsAt: 'asc' }, { createdAt: 'asc' }],
+        take: 6,
+        select: {
+          id: true,
+          publicReference: true,
+          bookingType: true,
+          applicantCategory: true,
+          eventName: true,
+          startsAt: true,
+          endsAt: true,
+          status: true,
+          paymentDueAt: true,
+          building: { select: { id: true, name: true, slug: true } },
+          requester: { select: { id: true, name: true, email: true } },
+          usageHandover: { select: { keyGivenAt: true, keyReturnedAt: true } }
+        }
+      }),
+      prisma.bookingStatusHistory.findMany({
+        orderBy: [{ createdAt: 'desc' }],
+        take: 8,
+        select: {
+          id: true,
+          fromStatus: true,
+          toStatus: true,
+          note: true,
+          createdAt: true,
+          actor: { select: { name: true } },
+          booking: {
+            select: {
+              id: true,
+              publicReference: true,
+              eventName: true,
+              bookingType: true,
+              building: { select: { name: true } }
+            }
+          }
+        }
+      })
+    ]);
+
     const byStatus = Object.fromEntries(grouped.map(({ status, _count }) => [status, _count._all]));
+    const byType = Object.fromEntries(groupedByType.map(({ bookingType, _count }) => [bookingType, _count._all]));
+
+    const needsActionCount =
+      (byStatus.SUBMITTED ?? 0) +
+      (byStatus.UNDER_REVIEW ?? 0) +
+      (byStatus.AWAITING_APPROVAL ?? 0);
+    const activeTransactionsCount =
+      (byStatus.CONFIRMED ?? 0) +
+      (byStatus.AWAITING_PAYMENT ?? 0);
+
     return {
       total: grouped.reduce((sum, { _count }) => sum + _count._all, 0),
-      byStatus
+      byStatus,
+      byType,
+      needsActionCount,
+      activeTransactionsCount,
+      handoverTodayCount,
+      inUseCount,
+      overdueReturnCount,
+      upcomingBookings,
+      attentionBookings,
+      recentActivity
     };
   }
 
   async getAdminBookings(page = 1, pageSize = 20, options = {}) {
     const filterOptions = typeof options === 'string' ? { status: options } : options;
-    const { status, category, search, sort = 'createdAt_desc' } = filterOptions;
+    const {
+      status,
+      statusGroup,
+      handoverStage,
+      bookingType,
+      category,
+      buildingId,
+      startDate,
+      endDate,
+      search,
+      sort = 'createdAt_desc'
+    } = filterOptions;
 
     const skip = (page - 1) * pageSize;
+    const now = new Date();
+
+    let statusFilter;
+    if (status) {
+      statusFilter = status;
+    } else if (statusGroup === 'ACTIVE') {
+      statusFilter = { in: ['CONFIRMED', 'AWAITING_PAYMENT'] };
+    } else if (statusGroup === 'HISTORY') {
+      statusFilter = { in: ['COMPLETED', 'REJECTED', 'CANCELLED', 'EXPIRED'] };
+    } else if (statusGroup === 'CALENDAR') {
+      statusFilter = {
+        in: ['SUBMITTED', 'UNDER_REVIEW', 'AWAITING_APPROVAL', 'AWAITING_PAYMENT', 'CONFIRMED', 'COMPLETED']
+      };
+    } else if (statusGroup === 'ALL') {
+      statusFilter = { not: 'DRAFT' };
+    } else {
+      statusFilter = {
+        in: ['SUBMITTED', 'UNDER_REVIEW', 'REVISION_REQUESTED', 'AWAITING_APPROVAL', 'AWAITING_PAYMENT']
+      };
+    }
+
+    let handoverWhere = {};
+    if (handoverStage === 'WAITING_HANDOVER') {
+      handoverWhere = {
+        status: 'CONFIRMED',
+        endsAt: { gte: now },
+        usageHandover: { is: null }
+      };
+    } else if (handoverStage === 'IN_USE') {
+      handoverWhere = {
+        status: 'CONFIRMED',
+        endsAt: { gte: now },
+        usageHandover: { is: { keyReturnedAt: null } }
+      };
+    } else if (handoverStage === 'OVERDUE') {
+      handoverWhere = {
+        status: 'CONFIRMED',
+        endsAt: { lt: now },
+        OR: [
+          { usageHandover: { is: null } },
+          { usageHandover: { is: { keyReturnedAt: null } } }
+        ]
+      };
+    } else if (handoverStage === 'RETURNED') {
+      handoverWhere = {
+        status: 'CONFIRMED',
+        usageHandover: { is: { keyReturnedAt: { not: null } } }
+      };
+    }
+
+    const parsedStartDate = startDate ? new Date(startDate) : null;
+    const parsedEndDate = endDate ? new Date(endDate) : null;
+
+    const andConditions = [];
+    if (Object.keys(handoverWhere).length > 0) {
+      andConditions.push(handoverWhere);
+    }
+    if (search) {
+      andConditions.push({
+        OR: [
+          { publicReference: { contains: search, mode: 'insensitive' } },
+          { eventName: { contains: search, mode: 'insensitive' } },
+          { building: { name: { contains: search, mode: 'insensitive' } } },
+          { requester: { name: { contains: search, mode: 'insensitive' } } },
+          { requester: { email: { contains: search, mode: 'insensitive' } } }
+        ]
+      });
+    }
+
     const where = {
-      ...(status
-        ? { status }
-        : { status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'REVISION_REQUESTED', 'AWAITING_APPROVAL', 'AWAITING_PAYMENT'] } }),
+      status: statusFilter,
+      ...(bookingType ? { bookingType } : {}),
       ...(category ? { applicantCategory: category } : {}),
-      ...(search
-        ? {
-            OR: [
-              { publicReference: { contains: search, mode: 'insensitive' } },
-              { eventName: { contains: search, mode: 'insensitive' } },
-              { building: { name: { contains: search, mode: 'insensitive' } } }
-            ]
-          }
-        : {})
+      ...(buildingId ? { buildingId } : {}),
+      ...(parsedStartDate && Number.isFinite(parsedStartDate.getTime())
+        ? { endsAt: { gte: parsedStartDate } }
+        : {}),
+      ...(parsedEndDate && Number.isFinite(parsedEndDate.getTime())
+        ? { startsAt: { lte: parsedEndDate } }
+        : {}),
+      ...(andConditions.length > 0 ? { AND: andConditions } : {})
     };
 
     let orderBy = [{ createdAt: 'desc' }, { id: 'desc' }];
@@ -63,23 +309,86 @@ export class BookingService {
           bookingType: true,
           applicantCategory: true,
           eventName: true,
+          eventDescription: true,
+          attendeeCount: true,
+          requestedFacilities: true,
           startsAt: true,
           endsAt: true,
           status: true,
+          paymentDueAt: true,
+          rateSnapshot: true,
           createdAt: true,
-          building: { select: { name: true, slug: true } }
+          requester: {
+            select: {
+              id: true,
+              name: true,
+              email: true,
+              phone: true
+            }
+          },
+          building: {
+            select: {
+              id: true,
+              name: true,
+              slug: true,
+              capacity: true
+            }
+          },
+          documents: {
+            select: {
+              id: true,
+              fileName: true,
+              fileSize: true,
+              mimeType: true,
+              createdAt: true
+            }
+          },
+          payments: {
+            orderBy: { createdAt: 'desc' },
+            take: 1,
+            select: {
+              id: true,
+              status: true,
+              amount: true,
+              currency: true,
+              reference: true,
+              dueAt: true,
+              verifiedAt: true,
+              proofUploadedAt: true
+            }
+          },
+          usageHandover: {
+            select: {
+              id: true,
+              keyGivenAt: true,
+              keyReturnedAt: true,
+              conditionBefore: true,
+              conditionAfter: true,
+              notes: true
+            }
+          }
         }
       }),
       prisma.booking.count({ where })
     ]);
     return {
-      data: rows,
+      data: rows.map((row) => ({
+        ...row,
+        payments: (row.payments ?? []).map((p) => ({
+          ...p,
+          amount: p.amount?.toString?.() ?? p.amount
+        }))
+      })),
       meta: { total, page, pageSize, totalPages: Math.ceil(total / pageSize) }
     };
   }
 
   async createBooking(data, requesterId) {
-    const booking = await prisma.$transaction(async (tx) => {
+    const rawFacilityIds = Array.isArray(data?.requestedFacilityIds) ? data.requestedFacilityIds : [];
+    const requestHash = data.requestKey
+      ? createHash('sha256').update(JSON.stringify({ ...data, requestedFacilityIds: [...rawFacilityIds].sort() })).digest('hex')
+      : null;
+    const result = await prisma.$transaction(async (tx) => {
       const requester = await tx.user.findUnique({
         where: { id: requesterId },
         select: { id: true, isActive: true, userType: true, accountCategory: true }
@@ -91,6 +400,15 @@ export class BookingService {
       // Read mutable building eligibility only after taking the same lock used by
       // building updates, schedule blocks, and other bookings.
       await availabilityService.lockBuildingSchedule(data.buildingId, tx);
+      if (data.requestKey) {
+        const previous = await tx.booking.findUnique({
+          where: { requesterId_requestKey: { requesterId, requestKey: data.requestKey } }
+        });
+        if (previous) {
+          if (previous.requestHash !== requestHash) throw new ConflictError('Request key was already used for another application');
+          return { booking: previous, created: false };
+        }
+      }
       const building = await tx.building.findUnique({
         where: { id: data.buildingId },
         select: { id: true, isActive: true, internalLoanEnabled: true, publicRentalEnabled: true, capacity: true }
@@ -128,6 +446,21 @@ export class BookingService {
         throw new ValidationError('Internal loan is not enabled for this building');
       }
 
+      const requestedFacilityIds = [...new Set(rawFacilityIds)];
+      if (requestedFacilityIds.length !== rawFacilityIds.length) {
+        throw new ValidationError('A facility can only be requested once');
+      }
+      const facilities = requestedFacilityIds.length ? await tx.buildingFacility.findMany({
+        where: { buildingId: building.id, facilityId: { in: requestedFacilityIds } },
+        select: { facilityId: true, detail: true, facility: { select: { name: true } } }
+      }) : [];
+      if (facilities.length !== requestedFacilityIds.length) {
+        throw new ValidationError('Requested facilities must belong to the selected building');
+      }
+      const requestedFacilities = facilities.map(({ facilityId, detail, facility }) => ({
+        id: facilityId, name: facility.name, detail
+      }));
+
       const availability = await availabilityService.getAvailability(
         data.buildingId,
         startsAt,
@@ -157,6 +490,14 @@ export class BookingService {
         if (rate.maxDurationMinutes != null && endsAt.getTime() - startsAt.getTime() > rate.maxDurationMinutes * 60_000) {
           throw new ValidationError('Booking duration exceeds the selected rental rate limit');
         }
+        const confirmation = data.rateConfirmation;
+        if (process.env.NODE_ENV === 'production' && !confirmation) {
+          throw new ValidationError('A current rental rate confirmation is required');
+        }
+        if (confirmation && (confirmation.id !== rate.id || confirmation.amount !== rate.amount.toString()
+          || confirmation.updatedAt !== rate.updatedAt.toISOString())) {
+          throw new ConflictError('Rental rate changed. Review the current quote before submitting again');
+        }
 
         rateSnapshot = {
           id: rate.id,
@@ -183,6 +524,9 @@ export class BookingService {
           applicantCategory: data.applicantCategory,
           eventName: data.eventName,
           eventDescription: data.eventDescription,
+          requestedFacilities,
+          requestKey: data.requestKey,
+          requestHash,
           startsAt,
           endsAt,
           attendeeCount: data.attendeeCount,
@@ -215,10 +559,11 @@ export class BookingService {
         }
       });
 
-      return booking;
+      return { booking, created: true };
     });
 
-    if (booking.status === 'SUBMITTED') {
+    const { booking, created } = result;
+    if (created && booking.status === 'SUBMITTED') {
       await createNotificationSafely({
         userId: requesterId,
         type: 'BOOKING_SUBMITTED',

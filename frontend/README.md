@@ -34,3 +34,9 @@ You can check out [the Next.js GitHub repository](https://github.com/vercel/next
 The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
 
 Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+
+## Komponen UI dan TypeScript
+
+Komponen bersama berada di `src/components`, komponen UI yang dapat dipakai ulang di `src/components/ui`, dan gaya global di `src/app/globals.css`. Alias `@/` mengarah ke `src/`. Folder `src/components/ui` menyediakan lokasi yang konsisten untuk komponen shadcn dan komponen UI lain.
+
+Tailwind CSS dan dependensi TypeScript sudah tersedia. Proyek ini belum diinisialisasi sebagai proyek shadcn. Jika ingin menambahkan komponen shadcn di kemudian hari, jalankan `npx shadcn@latest init` dari folder `frontend`, lalu pilih alias komponen `@/components` dan UI `@/components/ui`; tinjau perubahan konfigurasi dan tema sebelum menerimanya.

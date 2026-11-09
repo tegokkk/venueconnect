@@ -4,12 +4,14 @@ import { useEffect, useState } from 'react';
 import { ApiRequestError, createAdminBuildingRate, getAdminBuildingRates, getAdminBuildings, updateAdminBuildingRate } from '@/lib/api-client';
 import { formatCurrencyAmount } from '@/lib/currency-format';
 import { formatDate, instantToLocalDateTime, localDateTimeToIso } from '@/lib/formatters';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { Button } from '@/components/ui/button';
 
 const emptyForm = { name: '', audienceType: '', amount: '', unit: '', validFrom: '', validUntil: '', isBookable: false, maxDurationMinutes: '' };
 
 function errorText(error) {
   if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
-    return 'Akses admin belum tersedia. Di development, isi NEXT_PUBLIC_DEV_USER_ID dengan UUID user aktif ber-role ADMIN.';
+    return 'Akses memerlukan akun ADMIN Subbagian Rumah Tangga.';
   }
   return error instanceof Error ? error.message : 'Terjadi kesalahan yang tidak diketahui.';
 }
@@ -30,6 +32,7 @@ export default function RatesPanel() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pendingDeactivateRate, setPendingDeactivateRate] = useState(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -127,8 +130,10 @@ export default function RatesPanel() {
     setNotice('');
   };
 
-  const deactivate = async (rate) => {
-    if (!window.confirm('Nonaktifkan tarif ini? Snapshot booking yang sudah tercatat tetap dipertahankan.')) return;
+  const confirmDeactivate = async () => {
+    if (!pendingDeactivateRate) return;
+    const rate = pendingDeactivateRate;
+    setPendingDeactivateRate(null);
     setSaving(true);
     setError('');
     setNotice('');
@@ -144,77 +149,93 @@ export default function RatesPanel() {
   };
 
   return (
-    <section aria-labelledby="rate-admin-title" className="space-y-5 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-7">
+    <section aria-labelledby="rate-admin-title" className="space-y-6 rounded-[24px] border border-[#E1E5E1] bg-[#F4F5F2]/50 p-5 sm:p-7">
       <header>
-        <p className="mb-1 text-sm font-semibold uppercase tracking-wide text-emerald-800">Administrasi</p>
-        <h2 id="rate-admin-title" className="text-xl font-bold text-slate-900">Kelola tarif gedung</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">Masukkan hanya tarif dan periode berlaku yang sudah disahkan. Hanya tarif kategori Eksternal yang tampil di katalog publik dan dipakai untuk pengajuan sewa luar kampus. Kategori Internal/Semua tetap tercatat untuk administrasi lama, tetapi tidak dipakai pada peminjaman. Akses saat ini terbatas untuk development admin.</p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[#245C4D]">Administrasi</p>
+        <h2 id="rate-admin-title" className="font-serif text-xl font-bold text-[#17191B]">Kelola Tarif Gedung</h2>
+        <p className="mt-1 text-sm text-[#626A6C]">Masukkan hanya tarif dan periode berlaku yang sudah disahkan. Hanya tarif kategori Eksternal yang tampil di katalog publik dan dipakai untuk pengajuan sewa luar kampus. Kategori Internal/Semua tetap tercatat untuk administrasi lama, tetapi tidak dipakai pada peminjaman.</p>
       </header>
 
-      {error && <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">{error}</div>}
-      {notice && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</div>}
+      {error && <div role="alert" className="rounded-[18px] border border-[#FECACA] bg-[#FEE2E2] p-4 text-sm text-[#991B1B]">{error}</div>}
+      {notice && <div role="status" className="rounded-[18px] border border-[#A7F3D0] bg-[#DCFCE7] p-4 text-sm text-[#166534]">{notice}</div>}
 
-      {buildings.length === 0 && !loading ? <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-700">Tambahkan gedung sebelum mengelola tarif.</p> : <>
-        <label className="block text-sm font-medium text-slate-700">Pilih gedung
-          <select value={selectedSlug} onChange={(event) => { setLoading(true); setError(''); setPage(1); setSelectedSlug(event.target.value); }} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5">
+      {buildings.length === 0 && !loading ? <p className="rounded-[18px] border border-[#E1E5E1] bg-white p-5 text-sm text-[#17191B]">Tambahkan gedung sebelum mengelola tarif.</p> : <>
+        <label className="block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Pilih gedung
+          <select value={selectedSlug} onChange={(event) => { setLoading(true); setError(''); setPage(1); setSelectedSlug(event.target.value); }} className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-white px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:outline-hidden">
             {buildings.map((building) => <option key={building.id} value={building.slug}>{building.name}</option>)}
           </select>
         </label>
 
-        <form onSubmit={submit} className="grid gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2">
-          <h3 className="font-semibold text-slate-900 sm:col-span-2">{editingId ? 'Ubah tarif' : 'Tambah tarif yang disahkan'}</h3>
-          <label className="text-sm font-medium text-slate-700">Nama tarif
-            <input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} required maxLength={100} placeholder="Contoh: Tarif penggunaan aula" className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+        <form onSubmit={submit} className="grid gap-4 rounded-[20px] border border-[#E1E5E1] bg-white p-5 sm:grid-cols-2">
+          <h3 className="font-serif font-bold text-[#17191B] sm:col-span-2">{editingId ? 'Ubah Tarif' : 'Tambah Tarif yang Disahkan'}</h3>
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Nama tarif
+            <input value={form.name} onChange={(event) => setForm((current) => ({ ...current, name: event.target.value }))} required maxLength={100} placeholder="Contoh: Tarif penggunaan aula" className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
           </label>
-          <label className="text-sm font-medium text-slate-700">Kategori pemohon
-            <select value={form.audienceType} onChange={(event) => setForm((current) => ({ ...current, audienceType: event.target.value }))} required className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5">
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Kategori pemohon
+            <select value={form.audienceType} onChange={(event) => setForm((current) => ({ ...current, audienceType: event.target.value }))} required className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-white px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:outline-hidden">
               <option value="">Pilih kategori</option><option value="EXTERNAL">Eksternal · sewa luar kampus</option><option value="INTERNAL">Internal · administrasi saja</option><option value="ALL">Semua · administrasi lama saja</option>
             </select>
           </label>
-          <label className="text-sm font-medium text-slate-700">Nominal (IDR)
-            <input type="number" min="0" max="9999999999.99" step="0.01" value={form.amount} onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value }))} required className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Nominal (IDR)
+            <input type="number" min="0" max="9999999999.99" step="0.01" value={form.amount} onChange={(event) => setForm((current) => ({ ...current, amount: event.target.value }))} required className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
           </label>
-          <label className="text-sm font-medium text-slate-700">Satuan tarif
-            <input value={form.unit} onChange={(event) => setForm((current) => ({ ...current, unit: event.target.value }))} required maxLength={50} placeholder="Satuan dari keputusan resmi" className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Satuan tarif
+            <input value={form.unit} onChange={(event) => setForm((current) => ({ ...current, unit: event.target.value }))} required maxLength={50} placeholder="Satuan dari keputusan resmi" className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
           </label>
-          <label className="text-sm font-medium text-slate-700">Berlaku mulai
-            <input type="datetime-local" value={form.validFrom} onChange={(event) => setForm((current) => ({ ...current, validFrom: event.target.value }))} required className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Berlaku mulai
+            <input type="datetime-local" value={form.validFrom} onChange={(event) => setForm((current) => ({ ...current, validFrom: event.target.value }))} required className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
           </label>
-          <label className="text-sm font-medium text-slate-700">Berlaku sampai (opsional)
-            <input type="datetime-local" value={form.validUntil} onChange={(event) => setForm((current) => ({ ...current, validUntil: event.target.value }))} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Berlaku sampai (opsional)
+            <input type="datetime-local" value={form.validUntil} onChange={(event) => setForm((current) => ({ ...current, validUntil: event.target.value }))} className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
           </label>
-          <label className="flex items-center gap-2 text-sm font-medium text-slate-700"><input type="checkbox" checked={form.isBookable} onChange={(event) => setForm((current) => ({ ...current, isBookable: event.target.checked }))} className="h-4 w-4 accent-emerald-700" />Dapat dipakai untuk tagihan sewa otomatis</label>
-          <label className="text-sm font-medium text-slate-700">Durasi maksimum (menit, opsional)
-            <input type="number" min="1" step="1" value={form.maxDurationMinutes} onChange={(event) => setForm((current) => ({ ...current, maxDurationMinutes: event.target.value }))} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+          <label className="flex items-center gap-2 text-xs font-medium text-[#17191B]"><input type="checkbox" checked={form.isBookable} onChange={(event) => setForm((current) => ({ ...current, isBookable: event.target.checked }))} className="h-4 w-4 accent-[#245C4D]" />Dapat dipakai untuk tagihan sewa otomatis</label>
+          <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Durasi maksimum (menit, opsional)
+            <input type="number" min="1" step="1" value={form.maxDurationMinutes} onChange={(event) => setForm((current) => ({ ...current, maxDurationMinutes: event.target.value }))} className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
           </label>
-          <p className="text-xs leading-5 text-slate-500 sm:col-span-2">Centang tagihan otomatis hanya untuk tarif tetap dengan ruang fisik dan batas durasi yang jelas; tarif per orang/jam/minggu/bulan atau komponen tambahan tetap informasi sampai rumusnya disahkan. Tanggal memakai NEXT_PUBLIC_APP_TIME_ZONE (pratinjau: Asia/Jakarta). Sistem menolak tarif bernama sama atau dua tarif bookable yang tumpang tindih.</p>
-          <div className="flex flex-wrap gap-2 sm:col-span-2">
-            <button type="submit" disabled={saving || !selectedSlug} className="min-h-10 rounded-lg bg-emerald-800 px-4 py-2 font-semibold text-white disabled:opacity-50">{saving ? 'Menyimpan…' : editingId ? 'Simpan perubahan' : 'Tambah tarif'}</button>
-            {editingId && <button type="button" onClick={() => { setEditingId(null); setForm(emptyForm); }} className="min-h-10 rounded-lg border border-slate-300 px-4 py-2">Batal</button>}
+          <p className="text-xs leading-5 text-[#626A6C] sm:col-span-2">Centang tagihan otomatis hanya untuk tarif tetap dengan ruang fisik dan batas durasi yang jelas; tarif per orang/jam/minggu/bulan atau komponen tambahan tetap informasi sampai rumusnya disahkan. Tanggal memakai WIB. Sistem menolak tarif bernama sama atau dua tarif yang dapat dipesan dan tumpang tindih.</p>
+          <div className="flex flex-wrap gap-2 pt-2 sm:col-span-2">
+            <Button type="submit" disabled={saving || !selectedSlug} className="rounded-full">{saving ? 'Menyimpan…' : editingId ? 'Simpan Perubahan' : 'Tambah Tarif'}</Button>
+            {editingId && <Button type="button" variant="outline" onClick={() => { setEditingId(null); setForm(emptyForm); }} className="rounded-full">Batal</Button>}
           </div>
         </form>
 
-        {loading ? <p role="status" className="rounded-lg bg-white p-4 text-sm text-slate-600">Memuat tarif…</p> : rates.length === 0 ? <p role="status" className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">Belum ada tarif tersimpan untuk gedung ini.</p> : (
-          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+        {loading ? <p role="status" className="rounded-[18px] border border-[#E1E5E1] bg-white p-5 text-sm text-[#626A6C]">Memuat tarif…</p> : rates.length === 0 ? <p role="status" className="rounded-[18px] border border-[#E1E5E1] bg-white p-5 text-sm text-[#626A6C]">Belum ada tarif tersimpan untuk gedung ini.</p> : (
+          <ul className="divide-y divide-[#E1E5E1] rounded-[20px] border border-[#E1E5E1] bg-white">
             {rates.map((rate) => <li key={rate.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div>
-                <p className="font-semibold text-slate-900">{rate.name} · {formatCurrencyAmount(rate.amount, rate.currency) ?? 'Nominal tidak valid'} · {rate.unit}</p>
-                <p className="mt-1 text-sm text-slate-600">{rate.audienceType} · {dateLabel(rate.validFrom)} – {dateLabel(rate.validUntil)} · {rate.isBookable ? 'Tagihan otomatis' : 'Informasi harga saja'}</p>
-                <span className={`mt-2 inline-flex rounded-full px-2.5 py-1 text-xs font-semibold ${rate.isActive ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-800'}`}>{rate.isActive ? 'Aktif' : 'Nonaktif'}</span>
+                <p className="font-semibold text-[#17191B]">{rate.name} · {formatCurrencyAmount(rate.amount, rate.currency) ?? 'Nominal tidak valid'} · {rate.unit}</p>
+                <p className="mt-0.5 text-xs text-[#626A6C]">{rate.audienceType} · {dateLabel(rate.validFrom)} – {dateLabel(rate.validUntil)} · {rate.isBookable ? 'Tagihan otomatis' : 'Informasi harga saja'}</p>
+                <span className={`mt-2 inline-flex rounded-full px-2.5 py-0.5 text-xs font-semibold ${rate.isActive ? 'bg-[#E8F2EE] text-[#173B32]' : 'bg-[#F4F5F2] text-[#626A6C]'}`}>{rate.isActive ? 'Aktif' : 'Nonaktif'}</span>
               </div>
               <div className="flex gap-2">
-                <button type="button" onClick={() => edit(rate)} disabled={saving} className="min-h-9 rounded-lg border border-slate-300 px-3 text-sm">Ubah</button>
-                {rate.isActive && <button type="button" onClick={() => deactivate(rate)} disabled={saving} className="min-h-9 rounded-lg border border-rose-300 px-3 text-sm text-rose-800 disabled:opacity-50">Nonaktifkan</button>}
+                <Button type="button" size="sm" variant="outline" onClick={() => edit(rate)} disabled={saving} className="rounded-full text-xs">Ubah</Button>
+                {rate.isActive && <Button type="button" size="sm" variant="ghost" onClick={() => setPendingDeactivateRate(rate)} disabled={saving} className="rounded-full text-xs text-rose-700 hover:bg-rose-50">Nonaktifkan</Button>}
               </div>
             </li>)}
           </ul>
         )}
         {totalPages > 1 && <div className="flex items-center justify-end gap-3 text-sm">
-          <button type="button" disabled={page <= 1 || loading} onClick={() => { setLoading(true); setPage((current) => current - 1); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:opacity-50">Sebelumnya</button>
-          <span>Halaman {page} dari {totalPages}</span>
-          <button type="button" disabled={page >= totalPages || loading} onClick={() => { setLoading(true); setPage((current) => current + 1); }} className="rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:opacity-50">Berikutnya</button>
+          <Button type="button" size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => { setLoading(true); setPage((current) => current - 1); }} className="rounded-full text-xs">Sebelumnya</Button>
+          <span className="text-xs text-[#626A6C]">Halaman {page} dari {totalPages}</span>
+          <Button type="button" size="sm" variant="outline" disabled={page >= totalPages || loading} onClick={() => { setLoading(true); setPage((current) => current + 1); }} className="rounded-full text-xs">Berikutnya</Button>
         </div>}
       </>}
+
+      <ConfirmDialog
+        open={Boolean(pendingDeactivateRate)}
+        title="Nonaktifkan Tarif Gedung?"
+        description={
+          pendingDeactivateRate
+            ? `Nonaktifkan tarif "${pendingDeactivateRate.name}"? Snapshot booking yang sudah tercatat tetap dipertahankan.`
+            : ''
+        }
+        confirmLabel="Ya, Nonaktifkan"
+        cancelLabel="Batal"
+        variant="destructive"
+        busy={saving}
+        onConfirm={confirmDeactivate}
+        onCancel={() => setPendingDeactivateRate(null)}
+      />
     </section>
   );
 }

@@ -9,6 +9,13 @@ export const createBookingSchema = z.object({
   startsAt: z.string().datetime({ offset: true }),
   endsAt: z.string().datetime({ offset: true }),
   attendeeCount: z.number().int().positive().optional(),
+  requestedFacilityIds: z.array(z.string().uuid()).max(30).default([]),
+  requestKey: z.string().uuid().optional(),
+  rateConfirmation: z.object({
+    id: z.string().uuid(),
+    amount: z.string().regex(/^\d+(\.\d{1,2})?$/),
+    updatedAt: z.string().datetime({ offset: true })
+  }).strict().optional(),
 }).strict().refine((data) => {
   return new Date(data.endsAt) > new Date(data.startsAt);
 }, {

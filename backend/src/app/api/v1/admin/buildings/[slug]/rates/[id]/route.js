@@ -2,14 +2,14 @@ import { z } from 'zod';
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { readJsonBody } from '@/lib/api-request';
 import { NotFoundError, ValidationError } from '@/server/errors';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { prisma } from '@/server/db/prisma';
 import { buildingRateService } from '@/server/services/building-rate.service';
 import { updateBuildingRateSchema } from '@/server/validations/building-rate.validation';
 
 export async function PATCH(request, { params }) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN', 'PAYMENT_VERIFIER']);
     const { slug, id } = await params;
     if (!z.string().uuid().safeParse(id).success) throw new ValidationError('Rate id must be a UUID');
 

@@ -1,6 +1,8 @@
 import Link from 'next/link';
+import { headers } from 'next/headers';
+import { CircleCheck, Info, ArrowRight } from 'lucide-react';
 import { getBookingDetail } from '@/lib/api-client';
-import { formatBookingDate } from '@/lib/booking-display';
+import { formatBookingDate, getBookingNextStepCopy } from '@/lib/booking-display';
 import StatusBadge from '@/components/status-badge';
 
 export const instant = false;
@@ -10,28 +12,96 @@ export default async function BookingConfirmation({ params }) {
   let booking = null;
   let loadError = false;
   try {
-    const response = await getBookingDetail(id);
+    const requestHeaders = await headers();
+    const response = await getBookingDetail(id, {
+      headers: { cookie: requestHeaders.get('cookie') || '' }
+    });
     booking = response.data ?? null;
   } catch {
     loadError = true;
   }
 
-  return <div className="mx-auto max-w-3xl py-6">
-    <section className="home-card p-6 sm:p-9">
-      <span className="grid h-12 w-12 place-items-center rounded-full bg-emerald-50 text-emerald-800"><span className="material-symbols-outlined" aria-hidden="true">{booking ? 'task_alt' : 'info'}</span></span>
-      <h1 className="mt-4 text-2xl font-semibold text-slate-900">{booking ? 'Rincian pengajuan' : 'Status pengajuan belum dapat dipastikan'}</h1>
-      {loadError ? <p role="alert" className="mt-2 text-sm leading-6 text-slate-600">Portal belum dapat memuat data pengajuan ini. Masuk dan buka daftar pengajuan untuk mencoba kembali. Halaman ini tidak menyatakan pengajuan berhasil dikirim.</p> : booking ? <>
-        <p className="mt-2 text-sm leading-6 text-slate-600">Berikut status yang tercatat pada layanan. Status ini menjadi acuan langkah berikutnya.</p>
-        <dl className="mt-6 grid gap-4 rounded-xl bg-slate-50 p-5 sm:grid-cols-2">
-          <div><dt className="text-xs text-slate-500">Nomor pengajuan</dt><dd className="mt-1 font-mono text-sm font-semibold text-slate-900">{booking.publicReference}</dd></div>
-          <div><dt className="text-xs text-slate-500">Status</dt><dd className="mt-1"><StatusBadge status={booking.status} /></dd></div>
-          <div><dt className="text-xs text-slate-500">Kegiatan</dt><dd className="mt-1 font-medium text-slate-900">{booking.eventName}</dd></div>
-          <div><dt className="text-xs text-slate-500">Gedung</dt><dd className="mt-1 font-medium text-slate-900">{booking.building?.name ?? 'Tidak tersedia'}</dd></div>
-          <div className="sm:col-span-2"><dt className="text-xs text-slate-500">Waktu mulai</dt><dd className="mt-1 font-medium text-slate-900">{formatBookingDate(booking.startsAt)}</dd></div>
-        </dl>
-        <p className="mt-5 rounded-lg border border-amber-200 bg-amber-50 p-4 text-sm leading-6 text-amber-950">Periksa perubahan status pada halaman detail. Untuk pemohon eksternal, pastikan pembayaran hanya dilakukan setelah instruksi resmi pengelola diterbitkan.</p>
-      </> : <p className="mt-2 text-sm leading-6 text-slate-600">Belum ada data pengajuan yang dapat ditampilkan untuk referensi ini.</p>}
-      <div className="mt-6 flex flex-wrap gap-3"><Link href="/akun/pengajuan" className="inline-flex min-h-11 items-center rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white">Daftar pengajuan</Link>{booking && <Link href={`/akun/pengajuan/${encodeURIComponent(id)}`} className="inline-flex min-h-11 items-center rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-800">Lihat detail</Link>}</div>
-    </section>
-  </div>;
+  const nextStep = booking ? getBookingNextStepCopy(booking.status) : null;
+
+  return (
+    <div className="mx-auto max-w-3xl py-6">
+      <section className="rounded-[24px] border border-[#E1E5E1] bg-white p-6 shadow-2xs sm:p-9">
+        <span className="grid h-12 w-12 place-items-center rounded-full bg-[#17191B] text-white">
+          {booking ? <CircleCheck size={24} aria-hidden="true" /> : <Info size={24} aria-hidden="true" />}
+        </span>
+
+        <h1 className="mt-4 text-2xl font-bold tracking-tight text-[#17191B]">
+          {booking ? 'Pengajuan Tercatat di Sistem' : 'Status Pengajuan Belum Dapat Dipastikan'}
+        </h1>
+
+        {loadError ? (
+          <p role="alert" className="mt-2 text-sm leading-relaxed text-[#626A6C]">
+            Sistem belum dapat memuat rincian pengajuan ini secara langsung. Buka halaman <strong>Pengajuan Saya</strong> untuk memeriksa status terbaru.
+          </p>
+        ) : booking ? (
+          <>
+            <p className="mt-2 text-sm leading-relaxed text-[#626A6C]">
+              Simpan nomor referensi berikut untuk memantau perkembangan verifikasi berkas dan persetujuan ruang.
+            </p>
+
+            <dl className="mt-6 grid gap-4 rounded-[18px] border border-[#E1E5E1] bg-[#F4F5F2] p-5 sm:grid-cols-2">
+              <div>
+                <dt className="text-xs font-bold uppercase tracking-wider text-[#626A6C]">Nomor Referensi</dt>
+                <dd className="mt-1 font-mono text-sm font-bold text-[#245C4D]">{booking.publicReference}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-bold uppercase tracking-wider text-[#626A6C]">Status Saat Ini</dt>
+                <dd className="mt-1">
+                  <StatusBadge status={booking.status} />
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-bold uppercase tracking-wider text-[#626A6C]">Nama Kegiatan</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#17191B]">{booking.eventName}</dd>
+              </div>
+              <div>
+                <dt className="text-xs font-bold uppercase tracking-wider text-[#626A6C]">Gedung</dt>
+                <dd className="mt-1 text-sm font-semibold text-[#17191B]">{booking.building?.name ?? 'Tidak tersedia'}</dd>
+              </div>
+              <div className="sm:col-span-2">
+                <dt className="text-xs font-bold uppercase tracking-wider text-[#626A6C]">Jadwal Mulai – Selesai (WIB)</dt>
+                <dd className="mt-1 font-mono text-sm font-semibold text-[#17191B]">
+                  {formatBookingDate(booking.startsAt)} – {formatBookingDate(booking.endsAt)}
+                </dd>
+              </div>
+            </dl>
+
+            {nextStep && (
+              <div className="mt-5 rounded-[16px] border border-[#E1E5E1] bg-[#F4F5F2] p-4 text-sm text-[#17191B]">
+                <p className="font-bold">{nextStep.title}</p>
+                <p className="mt-1 leading-relaxed text-[#626A6C]">{nextStep.description}</p>
+              </div>
+            )}
+          </>
+        ) : (
+          <p className="mt-2 text-sm leading-relaxed text-[#626A6C]">
+            Belum ada data pengajuan yang dapat ditampilkan untuk nomor referensi ini.
+          </p>
+        )}
+
+        <div className="mt-6 flex flex-wrap gap-3">
+          {booking && (
+            <Link
+              href={`/dashboard/${encodeURIComponent(id)}`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#17191B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2F3336]"
+            >
+              <span>Buka Detail Pengajuan</span>
+              <ArrowRight size={15} aria-hidden="true" />
+            </Link>
+          )}
+          <Link
+            href="/dashboard"
+            className="inline-flex min-h-11 items-center rounded-full border border-[#E1E5E1] bg-white px-5 py-2.5 text-sm font-semibold text-[#17191B] hover:bg-[#F4F5F2]"
+          >
+            Semua Pengajuan Saya
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
 }

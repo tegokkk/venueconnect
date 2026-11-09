@@ -6,7 +6,10 @@ const nextConfig = {
   cacheComponents: true,
   partialPrefetching: true,
   async rewrites() {
-    return [{ source: '/api/v1/:path*', destination: `${backendOrigin}/api/v1/:path*` }];
+    return [
+      { source: '/api/v1/:path*', destination: `${backendOrigin}/api/v1/:path*` },
+      { source: '/api/auth/:path*', destination: `${backendOrigin}/api/auth/:path*` }
+    ];
   },
   turbopack: {
     rules: {

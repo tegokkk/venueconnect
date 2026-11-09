@@ -9,10 +9,12 @@ import {
   getBuildingBlocks
 } from '@/lib/api-client';
 import { formatDateTime, localDateTimeToIso } from '@/lib/formatters';
+import ConfirmDialog from '@/components/ui/confirm-dialog';
+import { Button } from '@/components/ui/button';
 
 function errorText(error) {
   if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
-    return 'Akses admin belum tersedia. Isi NEXT_PUBLIC_DEV_USER_ID dengan UUID user aktif ber-role ADMIN di development.';
+    return 'Akses memerlukan akun ADMIN Subbagian Rumah Tangga.';
   }
   return error instanceof Error ? error.message : 'Terjadi kesalahan yang tidak diketahui.';
 }
@@ -28,6 +30,7 @@ export default function BlocksPanel() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [pendingDeleteBlock, setPendingDeleteBlock] = useState(null);
 
   const loadBlocks = useCallback(async (slug, nextPage = 1) => {
     if (!slug) return;
@@ -110,8 +113,10 @@ export default function BlocksPanel() {
     }
   };
 
-  const remove = (block) => {
-    if (!window.confirm(`Hapus blokir jadwal ${formatDateTime(block.startsAt)}? Slot dapat kembali tersedia.`)) return;
+  const confirmRemoveBlock = () => {
+    if (!pendingDeleteBlock) return;
+    const block = pendingDeleteBlock;
+    setPendingDeleteBlock(null);
     setSaving(true);
     setError('');
     setNotice('');
@@ -122,55 +127,74 @@ export default function BlocksPanel() {
   };
 
   return (
-    <section aria-labelledby="schedule-block-title" className="space-y-5 rounded-xl border border-slate-200 bg-slate-50 p-5 sm:p-7">
+    <section aria-labelledby="schedule-block-title" className="space-y-6 rounded-[24px] border border-[#E1E5E1] bg-[#F4F5F2]/50 p-5 sm:p-7">
       <header>
-        <p className="mb-1 text-sm font-semibold uppercase tracking-wide text-emerald-800">Administrasi</p>
-        <h2 id="schedule-block-title" className="text-xl font-bold text-slate-900">Blokir jadwal gedung</h2>
-        <p className="mt-2 text-sm leading-6 text-slate-600">Gunakan untuk pemeliharaan atau kegiatan yang tidak menerima booking. Backend menolak blokir yang bertabrakan dengan booking aktif.</p>
+        <p className="mb-1 text-xs font-semibold uppercase tracking-wider text-[#245C4D]">Administrasi</p>
+        <h2 id="schedule-block-title" className="font-serif text-xl font-bold text-[#17191B]">Blokir Jadwal Gedung</h2>
+        <p className="mt-1 text-sm text-[#626A6C]">Gunakan untuk pemeliharaan atau kegiatan yang tidak menerima booking. Backend menolak blokir yang bertabrakan dengan booking aktif.</p>
       </header>
 
-      {error && <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">{error}</div>}
-      {notice && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</div>}
-      <label className="block text-sm font-medium text-slate-700">Pilih gedung
-        <select value={selectedSlug} onChange={(event) => changeBuilding(event.target.value)} disabled={buildings.length === 0} className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5">
+      {error && <div role="alert" className="rounded-[18px] border border-[#FECACA] bg-[#FEE2E2] p-4 text-sm text-[#991B1B]">{error}</div>}
+      {notice && <div role="status" className="rounded-[18px] border border-[#A7F3D0] bg-[#DCFCE7] p-4 text-sm text-[#166534]">{notice}</div>}
+      
+      <label className="block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Pilih gedung
+        <select value={selectedSlug} onChange={(event) => changeBuilding(event.target.value)} disabled={buildings.length === 0} className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-white px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:outline-hidden">
           {buildings.length === 0 ? <option value="">Belum ada gedung</option> : buildings.map((building) => <option key={building.id} value={building.slug}>{building.name}</option>)}
         </select>
       </label>
 
-      <form onSubmit={submit} className="grid gap-4 rounded-lg border border-slate-200 bg-white p-4 sm:grid-cols-2">
-        <h3 className="font-semibold text-slate-900 sm:col-span-2">Tambah blokir jadwal</h3>
-        <label className="text-sm font-medium text-slate-700">Mulai (zona waktu produk)
-          <input type="datetime-local" value={form.startsAt} onChange={(event) => setForm((current) => ({ ...current, startsAt: event.target.value }))} required className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+      <form onSubmit={submit} className="grid gap-4 rounded-[20px] border border-[#E1E5E1] bg-white p-5 sm:grid-cols-2">
+        <h3 className="font-serif font-bold text-[#17191B] sm:col-span-2">Tambah Blokir Jadwal</h3>
+        <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Mulai (zona waktu WIB)
+          <input type="datetime-local" value={form.startsAt} onChange={(event) => setForm((current) => ({ ...current, startsAt: event.target.value }))} required className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
         </label>
-        <label className="text-sm font-medium text-slate-700">Selesai (zona waktu produk)
-          <input type="datetime-local" value={form.endsAt} onChange={(event) => setForm((current) => ({ ...current, endsAt: event.target.value }))} required className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+        <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Selesai (zona waktu WIB)
+          <input type="datetime-local" value={form.endsAt} onChange={(event) => setForm((current) => ({ ...current, endsAt: event.target.value }))} required className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
         </label>
-        <label className="text-sm font-medium text-slate-700 sm:col-span-2">Alasan
-          <input value={form.reason} onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))} required minLength={3} maxLength={500} className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2.5" />
+        <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C] sm:col-span-2">Alasan
+          <input value={form.reason} onChange={(event) => setForm((current) => ({ ...current, reason: event.target.value }))} required minLength={3} maxLength={500} placeholder="Contoh: Pemeliharaan instalasi pendingin ruangan & pembersihan karpet" className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
         </label>
-        <p className="text-xs leading-5 text-slate-500 sm:col-span-2">Waktu input dan daftar blokir mengikuti zona yang disetel pada NEXT_PUBLIC_APP_TIME_ZONE (pratinjau saat ini: Asia/Jakarta). Zona operasional resmi masih perlu ditetapkan.</p>
-        <button disabled={saving || !selectedSlug} className="min-h-11 w-fit rounded-lg bg-emerald-800 px-5 py-2.5 font-semibold text-white disabled:opacity-50">{saving ? 'Menyimpan…' : 'Blokir jadwal'}</button>
+        <p className="text-xs text-[#626A6C] sm:col-span-2">Waktu input dan daftar blokir mengikuti zona operasional kampus (WIB).</p>
+        <div className="pt-2 sm:col-span-2">
+          <Button disabled={saving || !selectedSlug} className="rounded-full">{saving ? 'Menyimpan…' : 'Blokir Jadwal'}</Button>
+        </div>
       </form>
 
-      <div className="space-y-3">
+      <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="font-semibold text-slate-900">Daftar blokir</h3>
-          <button type="button" onClick={() => changePage(page)} disabled={loading || !selectedSlug} className="min-h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm disabled:opacity-50">Muat ulang</button>
+          <h3 className="font-serif font-bold text-[#17191B]">Daftar Blokir</h3>
+          <Button type="button" size="sm" variant="outline" onClick={() => changePage(page)} disabled={loading || !selectedSlug} className="rounded-full text-xs">Muat ulang</Button>
         </div>
-        {loading ? <p role="status" className="rounded-lg bg-white p-4 text-sm text-slate-600">Memuat blokir jadwal…</p> : blocks.length === 0 ? <p className="rounded-lg border border-slate-200 bg-white p-4 text-sm text-slate-600">Belum ada blokir untuk gedung ini.</p> : (
-          <ul className="divide-y divide-slate-100 rounded-lg border border-slate-200 bg-white">
+        {loading ? <p role="status" className="rounded-[18px] border border-[#E1E5E1] bg-white p-5 text-sm text-[#626A6C]">Memuat blokir jadwal…</p> : blocks.length === 0 ? <p className="rounded-[18px] border border-[#E1E5E1] bg-white p-5 text-sm text-[#626A6C]">Belum ada blokir untuk gedung ini.</p> : (
+          <ul className="divide-y divide-[#E1E5E1] rounded-[20px] border border-[#E1E5E1] bg-white">
             {blocks.map((block) => <li key={block.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
-              <div><p className="font-medium text-slate-900">{block.reason}</p><p className="mt-1 text-sm text-slate-600">{formatDateTime(block.startsAt)} – {formatDateTime(block.endsAt)}</p></div>
-              <button type="button" onClick={() => remove(block)} disabled={saving} className="min-h-9 rounded-lg border border-rose-300 px-3 text-sm text-rose-800 disabled:opacity-50">Hapus blokir</button>
+              <div><p className="font-semibold text-sm text-[#17191B]">{block.reason}</p><p className="mt-0.5 text-xs text-[#626A6C]">{formatDateTime(block.startsAt)} – {formatDateTime(block.endsAt)} (WIB)</p></div>
+              <Button type="button" size="sm" variant="ghost" onClick={() => setPendingDeleteBlock(block)} disabled={saving} className="rounded-full text-xs text-rose-700 hover:bg-rose-50">Hapus blokir</Button>
             </li>)}
           </ul>
         )}
         {totalPages > 1 && <div className="flex items-center justify-end gap-3 text-sm">
-          <button type="button" disabled={page <= 1 || loading} onClick={() => changePage(page - 1)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:opacity-50">Sebelumnya</button>
-          <span>Halaman {page} dari {totalPages}</span>
-          <button type="button" disabled={page >= totalPages || loading} onClick={() => changePage(page + 1)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 disabled:opacity-50">Berikutnya</button>
+          <Button type="button" size="sm" variant="outline" disabled={page <= 1 || loading} onClick={() => changePage(page - 1)} className="rounded-full text-xs">Sebelumnya</Button>
+          <span className="text-xs text-[#626A6C]">Halaman {page} dari {totalPages}</span>
+          <Button type="button" size="sm" variant="outline" disabled={page >= totalPages || loading} onClick={() => changePage(page + 1)} className="rounded-full text-xs">Berikutnya</Button>
         </div>}
       </div>
+
+      <ConfirmDialog
+        open={Boolean(pendingDeleteBlock)}
+        title="Hapus Blokir Jadwal?"
+        description={
+          pendingDeleteBlock
+            ? `Hapus blokir jadwal mulai ${formatDateTime(pendingDeleteBlock.startsAt)} (${pendingDeleteBlock.reason})? Slot waktu akan kembali tersedia untuk pengajuan.`
+            : ''
+        }
+        confirmLabel="Ya, Hapus Blokir"
+        cancelLabel="Batal"
+        variant="destructive"
+        busy={saving}
+        onConfirm={confirmRemoveBlock}
+        onCancel={() => setPendingDeleteBlock(null)}
+      />
     </section>
   );
 }

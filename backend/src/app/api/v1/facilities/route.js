@@ -1,6 +1,6 @@
 import { facilityService } from '@/server/services/facility.service';
 import { createFacilitySchema } from '@/server/validations/facility.validation';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { readJsonBody } from '@/lib/api-request';
 import { successResponse, errorResponse } from '@/lib/api-response';
 import { ValidationError } from '@/server/errors';
@@ -19,7 +19,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await getDevelopmentSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN']);
     const parsed = createFacilitySchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {
       throw new ValidationError('Invalid facility data', parsed.error.format());

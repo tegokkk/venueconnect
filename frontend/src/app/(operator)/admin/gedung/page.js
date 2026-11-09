@@ -1,12 +1,29 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import {
+  Building2,
+  Layers,
+  CircleDollarSign,
+  CalendarX2,
+  CheckCircle2,
+  History,
+  Lock,
+  AlertTriangle,
+  Plus,
+  RefreshCw,
+  ArrowLeft,
+  LogIn
+} from 'lucide-react';
+
 import { ApiRequestError, createBuilding, getAdminBuildings, updateBuilding } from '@/lib/api-client';
 import FacilitiesPanel from './facilities-panel';
 import BlocksPanel from './blocks-panel';
 import RatesPanel from './rates-panel';
 import UsagePanel from './usage-panel';
 import UsageHistoryPanel from './usage-history-panel';
+import { Button } from '@/components/ui/button';
 
 const emptyForm = {
   slug: '',
@@ -22,14 +39,15 @@ const emptyForm = {
   publicRentalEnabled: false
 };
 
-function getErrorMessage(error) {
-  if (error instanceof ApiRequestError && [401, 403].includes(error.status)) {
-    return 'Akses admin belum tersedia. Di development, isi NEXT_PUBLIC_DEV_USER_ID dengan UUID user aktif yang memiliki role ADMIN.';
-  }
-  return error instanceof Error ? error.message : 'Terjadi kesalahan yang tidak diketahui.';
-}
+const OPERATOR_TABS = [
+  { id: 'gedung', label: 'Data Gedung', icon: Building2, desc: 'Kelola identitas, kapasitas, dan status aktif gedung' },
+  { id: 'fasilitas', label: 'Fasilitas', icon: Layers, desc: 'Kelola inventaris fasilitas penunjang per gedung' },
+  { id: 'tarif', label: 'Tarif Sewa', icon: CircleDollarSign, desc: 'Atur ketentuan tarif penyewaan luar kampus' },
+  { id: 'blokir', label: 'Blokir Jadwal', icon: CalendarX2, desc: 'Tutup jadwal gedung untuk pemeliharaan/agenda resmi' }
+];
 
 export default function ManageBuildingsPage() {
+  const [activeTab, setActiveTab] = useState('gedung');
   const [buildings, setBuildings] = useState([]);
   const [page, setPage] = useState(1);
   const [pageMeta, setPageMeta] = useState(null);
@@ -37,16 +55,28 @@ export default function ManageBuildingsPage() {
   const [editingSlug, setEditingSlug] = useState(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
 
+  // Status akses: 'checking' | 'authorized' | 'forbidden' | 'error'
+  const [authStatus, setAuthStatus] = useState('checking');
+  const [errorMessage, setErrorMessage] = useState('');
+
   const loadBuildings = useCallback(async () => {
+    setLoading(true);
+    setErrorMessage('');
     try {
       const result = await getAdminBuildings({ page, pageSize: 12 });
       setBuildings(result.data ?? []);
       setPageMeta(result.meta ?? null);
+      setAuthStatus('authorized');
     } catch (loadError) {
-      setError(getErrorMessage(loadError));
+      if (loadError instanceof ApiRequestError && [401, 403].includes(loadError.status)) {
+        setAuthStatus('forbidden');
+        setErrorMessage('Sesi atau akun Anda tidak memiliki hak akses administrator pengelola gedung.');
+      } else {
+        setAuthStatus('error');
+        setErrorMessage(loadError instanceof Error ? loadError.message : 'Terjadi gangguan koneksi ke layanan admin.');
+      }
     } finally {
       setLoading(false);
     }
@@ -55,10 +85,29 @@ export default function ManageBuildingsPage() {
   useEffect(() => {
     let cancelled = false;
     getAdminBuildings({ page, pageSize: 12 })
-      .then((result) => { if (!cancelled) { setBuildings(result.data ?? []); setPageMeta(result.meta ?? null); } })
-      .catch((loadError) => { if (!cancelled) setError(getErrorMessage(loadError)); })
-      .finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
+      .then((result) => {
+        if (!cancelled) {
+          setBuildings(result.data ?? []);
+          setPageMeta(result.meta ?? null);
+          setAuthStatus('authorized');
+          setLoading(false);
+        }
+      })
+      .catch((loadError) => {
+        if (!cancelled) {
+          if (loadError instanceof ApiRequestError && [401, 403].includes(loadError.status)) {
+            setAuthStatus('forbidden');
+            setErrorMessage('Sesi atau akun Anda tidak memiliki hak akses administrator pengelola gedung.');
+          } else {
+            setAuthStatus('error');
+            setErrorMessage(loadError instanceof Error ? loadError.message : 'Terjadi gangguan koneksi ke layanan admin.');
+          }
+          setLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [page]);
 
   const updateField = (event) => {
@@ -86,21 +135,21 @@ export default function ManageBuildingsPage() {
       publicRentalEnabled: building.publicRentalEnabled
     });
     setNotice('');
-    setError('');
+    setErrorMessage('');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const resetForm = () => {
     setEditingSlug(null);
     setForm(emptyForm);
-    setError('');
+    setErrorMessage('');
     setNotice('');
   };
 
   const submit = async (event) => {
     event.preventDefault();
     setSaving(true);
-    setError('');
+    setErrorMessage('');
     setNotice('');
     const data = {
       slug: form.slug.trim(),
@@ -124,131 +173,394 @@ export default function ManageBuildingsPage() {
         setNotice('Data gedung berhasil diperbarui.');
       } else {
         await createBuilding(data);
-        setNotice('Gedung berhasil ditambahkan.');
+        setNotice('Gedung baru berhasil ditambahkan.');
       }
       setEditingSlug(null);
       setForm(emptyForm);
       await loadBuildings();
     } catch (saveError) {
-      setError(getErrorMessage(saveError));
+      setErrorMessage(saveError instanceof Error ? saveError.message : 'Gagal menyimpan data gedung.');
     } finally {
       setSaving(false);
     }
   };
 
+  // UI-03: KONDISI 1 - AKSES DITOLAK (401/403)
+  if (authStatus === 'forbidden') {
+    return (
+      <div className="mx-auto max-w-2xl py-12">
+        <div className="rounded-[24px] border border-[#E1E5E1] bg-white p-8 text-center shadow-xs">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-rose-50 text-rose-700">
+            <Lock size={28} aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 font-serif text-2xl font-bold tracking-tight text-[#17191B]">Akses Pengelola Diperlukan</h1>
+          <p className="mt-2 text-sm leading-6 text-[#626A6C]">
+            Halaman ini khusus untuk operator dan administrator fasilitas Polinela. Sesi Anda belum terautentikasi dengan hak akses yang memadai.
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Link href="/masuk?redirect=/admin/gedung">
+              <Button className="rounded-full gap-2">
+                <LogIn size={16} />
+                <span>Masuk dengan Akun Admin</span>
+              </Button>
+            </Link>
+            <Link href="/">
+              <Button variant="outline" className="rounded-full gap-2">
+                <ArrowLeft size={16} />
+                <span>Kembali ke Beranda</span>
+              </Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // UI-03: KONDISI 2 - GAGAL MEMUAT DATA SERVER / KONEKSI
+  if (authStatus === 'error') {
+    return (
+      <div className="mx-auto max-w-2xl py-12">
+        <div className="rounded-[24px] border border-[#E1E5E1] bg-white p-8 text-center shadow-xs">
+          <div className="mx-auto grid h-14 w-14 place-items-center rounded-full bg-amber-50 text-amber-700">
+            <AlertTriangle size={28} aria-hidden="true" />
+          </div>
+          <h1 className="mt-4 font-serif text-2xl font-bold tracking-tight text-[#17191B]">Gagal Memuat Data Pengelola</h1>
+          <p className="mt-2 text-sm leading-6 text-[#626A6C]">
+            {errorMessage || 'Layanan administrasi sedang tidak dapat dihubungi. Periksa sambungan server backend Anda.'}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-3">
+            <Button onClick={loadBuildings} className="rounded-full gap-2">
+              <RefreshCw size={16} />
+              <span>Coba Muat Ulang</span>
+            </Button>
+            <Link href="/">
+              <Button variant="outline" className="rounded-full">Kembali ke Beranda</Button>
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // UI-03 & UI-07: KONDISI 3 - TERAUTORISASI (TAMPILAN LENGKAP DENGAN TAB KERJA OPERATOR)
   return (
-    <div className="mx-auto max-w-6xl space-y-8">
-      <header>
-        <p className="mb-1 text-sm font-semibold uppercase tracking-wide text-emerald-800">Administrasi</p>
-        <h1 className="text-2xl font-bold text-slate-900">Kelola gedung</h1>
-        <p className="mt-2 max-w-3xl text-sm leading-6 text-slate-600">Atur informasi publik, kapasitas, status aktif, izin sewa, dan draf syarat penggunaan. Menonaktifkan gedung tidak membatalkan pengajuan yang sudah ada.</p>
+    <div className="mx-auto max-w-6xl space-y-6">
+      {/* Header Halaman */}
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wider text-[#245C4D]">Ruang Kerja Pengelola</p>
+          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#17191B] sm:text-3xl">Kelola Fasilitas & Operasional</h1>
+          <p className="mt-1 text-sm text-[#626A6C]">
+            Pusat administrasi data gedung, ketersediaan fasilitas, tarif sewa, serta pencatatan pemakaian.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={loadBuildings}
+            disabled={loading}
+            className="rounded-full gap-1.5"
+            aria-label="Segarkan seluruh data"
+          >
+            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            <span>Segarkan</span>
+          </Button>
+        </div>
       </header>
 
-      {error && <div role="alert" className="rounded-lg border border-rose-300 bg-rose-50 p-4 text-sm text-rose-900">{error}</div>}
-      {notice && <div role="status" className="rounded-lg border border-emerald-300 bg-emerald-50 p-4 text-sm text-emerald-900">{notice}</div>}
-
-      <section aria-labelledby="building-form-title" className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
-        <h2 id="building-form-title" className="mb-5 text-lg font-bold text-slate-900">{editingSlug ? 'Ubah data gedung' : 'Tambah gedung'}</h2>
-        <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
-          <div>
-            <label htmlFor="building-slug" className="mb-1 block text-sm font-medium text-slate-700">Slug URL</label>
-            <input id="building-slug" name="slug" value={form.slug} onChange={updateField} required maxLength={100} pattern="[a-z0-9]+(-[a-z0-9]+)*" title="Gunakan huruf kecil, angka, dan tanda hubung." className="w-full rounded-lg border border-slate-300 px-3 py-2.5" />
-          </div>
-          <div>
-            <label htmlFor="building-name" className="mb-1 block text-sm font-medium text-slate-700">Nama gedung</label>
-            <input id="building-name" name="name" value={form.name} onChange={updateField} required maxLength={120} className="w-full rounded-lg border border-slate-300 px-3 py-2.5" />
-          </div>
-          <div>
-            <label htmlFor="building-location" className="mb-1 block text-sm font-medium text-slate-700">Lokasi</label>
-            <input id="building-location" name="location" value={form.location} onChange={updateField} maxLength={200} className="w-full rounded-lg border border-slate-300 px-3 py-2.5" />
-          </div>
-          <div>
-            <label htmlFor="building-capacity" className="mb-1 block text-sm font-medium text-slate-700">Kapasitas (orang)</label>
-            <input id="building-capacity" name="capacity" type="number" min="1" step="1" value={form.capacity} onChange={updateField} className="w-full rounded-lg border border-slate-300 px-3 py-2.5" />
-          </div>
-          <div className="sm:col-span-2">
-            <label htmlFor="building-description" className="mb-1 block text-sm font-medium text-slate-700">Deskripsi</label>
-            <textarea id="building-description" name="description" value={form.description} onChange={updateField} rows={3} maxLength={2000} className="w-full rounded-lg border border-slate-300 px-3 py-2.5" />
-          </div>
-          {editingSlug && <fieldset className="space-y-4 rounded-lg border border-slate-200 bg-slate-50 p-4 sm:col-span-2">
-            <legend className="px-1 text-sm font-semibold text-slate-800">Syarat penggunaan gedung</legend>
-            <div>
-              <label htmlFor="building-terms" className="mb-1 block text-sm font-medium text-slate-700">Teks syarat</label>
-              <textarea id="building-terms" name="termsAndConditions" value={form.termsAndConditions} onChange={updateField} rows={7} maxLength={10000} aria-describedby="building-terms-help" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5" />
-              <p id="building-terms-help" className="mt-1 text-xs text-slate-600">Teks tersimpan sebagai draf privat sampai diterbitkan. Jangan isi syarat yang belum dikonfirmasi pemilik proses.</p>
-            </div>
-            <div>
-              <label htmlFor="building-approval-reference" className="mb-1 block text-sm font-medium text-slate-700">Referensi pengesahan resmi</label>
-              <input id="building-approval-reference" name="termsApprovalReference" value={form.termsApprovalReference} onChange={updateField} maxLength={160} placeholder="Nomor keputusan atau dokumen persetujuan" className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5" />
-            </div>
-            <label className="flex items-start gap-2 text-sm text-slate-800">
-              <input type="checkbox" name="publishTerms" checked={form.publishTerms} onChange={updateField} disabled={!form.termsAndConditions.trim() || !form.termsApprovalReference.trim()} className="mt-1 h-4 w-4 accent-emerald-700" />
-              Terbitkan di detail gedung setelah syarat dan referensinya disahkan
-            </label>
-            <p className="text-xs text-slate-600">Mengubah teks atau referensi akan melepas status terbit sampai dicentang kembali. Konten yang terbit hanya tersedia pada pratinjau development.</p>
-          </fieldset>}
-          <fieldset className="flex flex-wrap gap-x-6 gap-y-3 sm:col-span-2">
-            <legend className="mb-2 text-sm font-medium text-slate-700">Visibilitas dan pemakaian</legend>
-            <label className="flex items-center gap-2 text-sm text-slate-800">
-              <input type="checkbox" name="isActive" checked={form.isActive} onChange={updateField} className="h-4 w-4 accent-emerald-700" />
-              Tampilkan sebagai gedung aktif
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-800">
-              <input type="checkbox" name="internalLoanEnabled" checked={form.internalLoanEnabled} onChange={updateField} className="h-4 w-4 accent-emerald-700" />
-              Izinkan peminjaman civitas Polinela
-            </label>
-            <label className="flex items-center gap-2 text-sm text-slate-800">
-              <input type="checkbox" name="publicRentalEnabled" checked={form.publicRentalEnabled} onChange={updateField} className="h-4 w-4 accent-emerald-700" />
-              Izinkan permohonan sewa luar kampus
-            </label>
-          </fieldset>
-          <div className="flex flex-wrap gap-3 border-t border-slate-100 pt-4 sm:col-span-2">
-            <button type="submit" disabled={saving} className="min-h-11 rounded-lg bg-emerald-800 px-5 py-2.5 font-semibold text-white hover:bg-emerald-900 disabled:cursor-wait disabled:opacity-60">
-              {saving ? 'Menyimpan…' : editingSlug ? 'Simpan perubahan' : 'Tambah gedung'}
-            </button>
-            {editingSlug && <button type="button" onClick={resetForm} className="min-h-11 rounded-lg border border-slate-300 px-5 py-2.5 font-medium text-slate-700 hover:bg-slate-50">Batal ubah</button>}
-          </div>
-        </form>
-      </section>
-
-      <section aria-labelledby="building-list-title" className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h2 id="building-list-title" className="text-lg font-bold text-slate-900">Daftar gedung</h2>
-          <button type="button" onClick={() => { setLoading(true); setError(''); loadBuildings(); }} disabled={loading} className="min-h-10 rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50 disabled:opacity-50">Muat ulang</button>
+      {/* Pesan status */}
+      {errorMessage && (
+        <div role="alert" className="rounded-[18px] border border-[#FECACA] bg-[#FEE2E2] p-4 text-sm text-[#991B1B]">
+          {errorMessage}
         </div>
-        {loading ? <p role="status" className="rounded-lg bg-white p-5 text-sm text-slate-600">Memuat daftar gedung…</p> : buildings.length === 0 ? (
-          <p className="rounded-lg border border-slate-200 bg-white p-5 text-sm text-slate-600">Belum ada data gedung.</p>
-        ) : (
-          <ul className="grid gap-4 lg:grid-cols-2">
-            {buildings.map((building) => (
-              <li key={building.id} className="rounded-xl border border-slate-200 bg-white p-5 shadow-sm">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h3 className="font-bold text-slate-900">{building.name}</h3>
-                    <p className="mt-1 text-sm text-slate-600">{building.slug}{building.location ? ` · ${building.location}` : ''}</p>
-                  </div>
-                  <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${building.isActive ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-200 text-slate-800'}`}>{building.isActive ? 'Aktif' : 'Nonaktif'}</span>
-                </div>
-                <p className="mt-3 text-sm text-slate-600">Kapasitas: {building.capacity ?? 'Belum ditentukan'} · Fasilitas: {building.facilities?.length ?? 0} · Tarif tersimpan: {building.rates?.length ?? 0}</p>
-                <p className="mt-1 text-sm text-slate-600">Peminjaman: {building.internalLoanEnabled ? 'Diizinkan' : 'Tidak diizinkan'} · Sewa luar kampus: {building.publicRentalEnabled ? 'Diizinkan' : 'Tidak diizinkan'}</p>
-                <p className="mt-1 text-sm text-slate-600">Syarat: {building.termsPublishedAt ? 'Terbit' : building.termsAndConditions ? 'Draf privat' : 'Belum diisi'}</p>
-                <button type="button" onClick={() => editBuilding(building)} className="mt-4 min-h-10 rounded-lg border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">Ubah</button>
-              </li>
-            ))}
-          </ul>
-        )}
-        {!loading && pageMeta?.totalPages > 1 && <nav aria-label="Halaman daftar gedung admin" className="flex flex-wrap items-center justify-center gap-3 rounded-xl border border-slate-200 bg-white p-4">
-          <button type="button" onClick={() => { setLoading(true); setPage((current) => Math.max(1, current - 1)); }} disabled={page <= 1} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-medium disabled:opacity-50">Sebelumnya</button>
-          <span className="text-sm text-slate-600">Halaman {pageMeta.page} dari {pageMeta.totalPages}</span>
-          <button type="button" onClick={() => { setLoading(true); setPage((current) => Math.min(pageMeta.totalPages, current + 1)); }} disabled={page >= pageMeta.totalPages} className="min-h-11 rounded-lg border border-slate-300 px-4 text-sm font-medium disabled:opacity-50">Berikutnya</button>
-        </nav>}
-      </section>
+      )}
+      {notice && (
+        <div role="status" className="rounded-[18px] border border-[#A7F3D0] bg-[#DCFCE7] p-4 text-sm text-[#166534]">
+          {notice}
+        </div>
+      )}
 
-      <FacilitiesPanel />
-      <RatesPanel />
-      <BlocksPanel />
-      <UsagePanel mode="completion" />
-      <UsageHistoryPanel />
+      {/* UI-07: Tab Navigasi Pekerjaan Operator */}
+      <nav aria-label="Menu Pekerjaan Operator" className="overflow-x-auto pb-1">
+        <div className="flex gap-2 border-b border-[#E1E5E1] pb-3">
+          {OPERATOR_TABS.map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition ${
+                  isActive
+                    ? 'bg-[#17191B] text-white shadow-xs'
+                    : 'border border-[#E1E5E1] bg-white text-[#3B4042] hover:bg-[#F4F5F2]'
+                }`}
+              >
+                <Icon size={15} aria-hidden="true" />
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+      </nav>
+
+      {/* ISI TAB SESUAI PILIHAN OPERATOR */}
+      {activeTab === 'gedung' && (
+        <div className="space-y-6">
+          {/* Form Tambah/Ubah Gedung */}
+          <section aria-labelledby="building-form-title" className="rounded-[24px] border border-[#E1E5E1] bg-white p-5 shadow-xs sm:p-7">
+            <div className="mb-5 flex items-center justify-between">
+              <div>
+                <h2 id="building-form-title" className="font-serif text-lg font-bold text-[#17191B]">
+                  {editingSlug ? 'Perbarui Data Gedung' : 'Tambah Gedung Baru'}
+                </h2>
+                <p className="text-xs text-[#626A6C]">
+                  {editingSlug ? `Mengedit data untuk gedung slug: ${editingSlug}` : 'Lengkapi data identitas dan ketersediaan gedung baru.'}
+                </p>
+              </div>
+              {editingSlug && (
+                <Button size="sm" variant="ghost" className="rounded-full text-xs text-[#626A6C]" onClick={resetForm}>
+                  Batal Mengubah
+                </Button>
+              )}
+            </div>
+
+            <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="building-slug" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">
+                  Slug URL unik
+                </label>
+                <input
+                  id="building-slug"
+                  name="slug"
+                  value={form.slug}
+                  onChange={updateField}
+                  required
+                  maxLength={100}
+                  pattern="[a-z0-9]+(-[a-z0-9]+)*"
+                  placeholder="gedung-serbaguna"
+                  title="Gunakan huruf kecil, angka, dan tanda hubung."
+                  className="w-full min-h-11 rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden"
+                />
+              </div>
+              <div>
+                <label htmlFor="building-name" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">
+                  Nama gedung resmi
+                </label>
+                <input
+                  id="building-name"
+                  name="name"
+                  value={form.name}
+                  onChange={updateField}
+                  required
+                  maxLength={120}
+                  placeholder="Gedung Serba Guna (GSG)"
+                  className="w-full min-h-11 rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden"
+                />
+              </div>
+              <div>
+                <label htmlFor="building-location" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">
+                  Lokasi / Alamat di kampus
+                </label>
+                <input
+                  id="building-location"
+                  name="location"
+                  value={form.location}
+                  onChange={updateField}
+                  maxLength={200}
+                  placeholder="Kawasan Kampus Polinela, Jl. Soekarno-Hatta"
+                  className="w-full min-h-11 rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden"
+                />
+              </div>
+              <div>
+                <label htmlFor="building-capacity" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">
+                  Kapasitas maksimum (orang)
+                </label>
+                <input
+                  id="building-capacity"
+                  name="capacity"
+                  type="number"
+                  min="1"
+                  step="1"
+                  value={form.capacity}
+                  onChange={updateField}
+                  placeholder="1000"
+                  className="w-full min-h-11 rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label htmlFor="building-description" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">
+                  Deskripsi fasilitas dan fungsi
+                </label>
+                <textarea
+                  id="building-description"
+                  name="description"
+                  value={form.description}
+                  onChange={updateField}
+                  rows={3}
+                  maxLength={2000}
+                  placeholder="Jelaskan peruntukan umum gedung, spesifikasi ruangan, dan kapasitas."
+                  className="w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden"
+                />
+              </div>
+
+              {editingSlug && (
+                <fieldset className="space-y-4 rounded-[18px] border border-[#E1E5E1] bg-[#F4F5F2]/50 p-4 sm:col-span-2">
+                  <legend className="px-1 text-xs font-bold uppercase tracking-wider text-[#17191B]">Syarat Penggunaan Gedung</legend>
+                  <div>
+                    <label htmlFor="building-terms" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">
+                      Teks syarat & ketentuan
+                    </label>
+                    <textarea
+                      id="building-terms"
+                      name="termsAndConditions"
+                      value={form.termsAndConditions}
+                      onChange={updateField}
+                      rows={6}
+                      maxLength={10000}
+                      className="w-full rounded-[14px] border border-[#E1E5E1] bg-white px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:outline-hidden"
+                    />
+                  </div>
+                  <div>
+                    <label htmlFor="building-approval-reference" className="mb-1 block text-xs font-semibold uppercase tracking-wider text-[#626A6C]">
+                      Referensi pengesahan resmi pengelola
+                    </label>
+                    <input
+                      id="building-approval-reference"
+                      name="termsApprovalReference"
+                      value={form.termsApprovalReference}
+                      onChange={updateField}
+                      maxLength={160}
+                      placeholder="Nomor SK / Surat Keputusan Pengelola"
+                      className="w-full min-h-11 rounded-[14px] border border-[#E1E5E1] bg-white px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:outline-hidden"
+                    />
+                  </div>
+                  <label className="flex items-start gap-2 text-xs font-medium text-[#17191B]">
+                    <input
+                      type="checkbox"
+                      name="publishTerms"
+                      checked={form.publishTerms}
+                      onChange={updateField}
+                      disabled={!form.termsAndConditions.trim() || !form.termsApprovalReference.trim()}
+                      className="mt-0.5 h-4 w-4 accent-[#245C4D]"
+                    />
+                    <span>Terbitkan syarat ini secara publik setelah disahkan pimpinan</span>
+                  </label>
+                </fieldset>
+              )}
+
+              <fieldset className="flex flex-wrap gap-x-6 gap-y-3 sm:col-span-2">
+                <legend className="mb-2 text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Kebijakan Akses Layanan</legend>
+                <label className="flex items-center gap-2 text-xs font-medium text-[#17191B]">
+                  <input
+                    type="checkbox"
+                    name="isActive"
+                    checked={form.isActive}
+                    onChange={updateField}
+                    className="h-4 w-4 accent-[#245C4D]"
+                  />
+                  <span>Tampilkan sebagai gedung aktif</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs font-medium text-[#17191B]">
+                  <input
+                    type="checkbox"
+                    name="internalLoanEnabled"
+                    checked={form.internalLoanEnabled}
+                    onChange={updateField}
+                    className="h-4 w-4 accent-[#245C4D]"
+                  />
+                  <span>Izinkan peminjaman internal Polinela</span>
+                </label>
+                <label className="flex items-center gap-2 text-xs font-medium text-[#17191B]">
+                  <input
+                    type="checkbox"
+                    name="publicRentalEnabled"
+                    checked={form.publicRentalEnabled}
+                    onChange={updateField}
+                    className="h-4 w-4 accent-[#245C4D]"
+                  />
+                  <span>Izinkan penyewaan pemohon luar kampus</span>
+                </label>
+              </fieldset>
+
+              <div className="flex flex-wrap gap-3 border-t border-[#E1E5E1] pt-4 sm:col-span-2">
+                <Button type="submit" disabled={saving} className="rounded-full font-semibold">
+                  {saving ? 'Menyimpan…' : editingSlug ? 'Simpan Perubahan' : 'Tambah Gedung'}
+                </Button>
+                {editingSlug && (
+                  <Button type="button" variant="outline" className="rounded-full" onClick={resetForm}>
+                    Batal Ubah
+                  </Button>
+                )}
+              </div>
+            </form>
+          </section>
+
+          {/* Daftar Gedung Terdaftar */}
+          <section aria-labelledby="building-list-title" className="space-y-4">
+            <div className="flex items-center justify-between">
+              <h2 id="building-list-title" className="font-serif text-lg font-bold text-[#17191B]">
+                Daftar Fasilitas Gedung ({buildings.length})
+              </h2>
+            </div>
+
+            {loading ? (
+              <div role="status" className="rounded-[20px] border border-[#E1E5E1] bg-white p-8 text-center text-sm text-[#626A6C]">
+                Memuat daftar gedung…
+              </div>
+            ) : buildings.length === 0 ? (
+              <div className="rounded-[20px] border border-dashed border-[#E1E5E1] bg-white p-8 text-center">
+                <Building2 size={36} className="mx-auto text-[#626A6C]/40" />
+                <h3 className="mt-2 font-serif font-bold text-[#17191B]">Belum Ada Gedung Terdaftar</h3>
+                <p className="mt-1 text-sm text-[#626A6C]">
+                  Gunakan formulir di atas untuk mendaftarkan fasilitas gedung pertama Anda ke sistem.
+                </p>
+              </div>
+            ) : (
+              <div className="grid gap-4 sm:grid-cols-2">
+                {buildings.map((building) => (
+                  <div key={building.id} className="flex flex-col justify-between rounded-[20px] border border-[#E1E5E1] bg-white p-5 shadow-xs transition hover:border-[#17191B]/30">
+                    <div>
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-serif font-bold text-[#17191B]">{building.name}</h3>
+                        <span
+                          className={`rounded-full px-2.5 py-0.5 text-xs font-semibold ${
+                            building.isActive ? 'bg-[#E8F2EE] text-[#173B32]' : 'bg-[#F4F5F2] text-[#626A6C]'
+                          }`}
+                        >
+                          {building.isActive ? 'Aktif' : 'Nonaktif'}
+                        </span>
+                      </div>
+                      <p className="mt-1 text-xs text-[#626A6C]">
+                        {building.slug} {building.location ? `· ${building.location}` : ''}
+                      </p>
+                      <div className="mt-3 space-y-1 text-xs text-[#3B4042]">
+                        <p>Kapasitas: <strong>{building.capacity ? `${building.capacity.toLocaleString('id-ID')} orang` : 'Belum ditentukan'}</strong></p>
+                        <p>Fasilitas: <strong>{building.facilities?.length ?? 0} item</strong> · Tarif: <strong>{building.rates?.length ?? 0} aturan</strong></p>
+                        <p>
+                          Akses: {building.internalLoanEnabled ? '✓ Peminjaman' : '✗ Peminjaman'} ·{' '}
+                          {building.publicRentalEnabled ? '✓ Sewa Luar' : '✗ Sewa Luar'}
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="mt-4 flex items-center justify-end gap-2 border-t border-[#E1E5E1] pt-3">
+                      <Button variant="outline" size="sm" className="rounded-full text-xs" onClick={() => editBuilding(building)}>
+                        Ubah Data
+                      </Button>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {activeTab === 'fasilitas' && <FacilitiesPanel />}
+      {activeTab === 'tarif' && <RatesPanel />}
+      {activeTab === 'blokir' && <BlocksPanel />}
     </div>
   );
 }

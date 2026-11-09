@@ -163,7 +163,8 @@ try {
   })).data;
   await request(`/admin/bookings/${rental.id}/review`, { user: admin, method: 'POST', body: { action: 'START_REVIEW' } });
   await request(`/admin/bookings/${rental.id}/review`, { user: admin, method: 'POST', body: { action: 'FORWARD' } });
-  const rentalDecision = await request(`/bookings/${rental.id}/approve`, { user: approver, method: 'POST', body: {} });
+  await request(`/bookings/${rental.id}/approve`, { user: approver, method: 'POST', body: {}, expected: 400 });
+  const rentalDecision = await request(`/bookings/${rental.id}/approve`, { user: approver, method: 'POST', body: { paymentTtlHours: 24 } });
   assert.equal(rentalDecision.data.status, 'AWAITING_PAYMENT');
   const firstPayment = (await request(`/bookings/${rental.id}/payments`, { user: publicUser, method: 'POST', expected: 201, body: { reference: 'TEST-TRANSFER-1' } })).data;
   assert.equal(firstPayment.proof, null);

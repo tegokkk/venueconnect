@@ -1,11 +1,11 @@
 import { buildingService } from '@/server/services/building.service';
-import { getDevelopmentSession } from '@/server/auth/development-session';
+import { resolveSession } from '@/server/auth/session';
 import { parsePagination } from '@/server/validations/pagination.validation';
 import { successResponse, errorResponse } from '@/lib/api-response';
 
 export async function GET(request) {
   try {
-    await getDevelopmentSession(request, ['ADMIN']);
+    await resolveSession(request, ['ADMIN', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER']);
     const { searchParams } = new URL(request.url);
     const { page, pageSize } = parsePagination(searchParams);
     const result = await buildingService.getAdminBuildings(page, pageSize);
