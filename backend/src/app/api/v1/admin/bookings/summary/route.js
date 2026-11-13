@@ -4,8 +4,8 @@ import { successResponse, errorResponse } from '@/lib/api-response';
 
 export async function GET(request) {
   try {
-    await resolveSession(request, ['ADMIN']);
-    const summary = await bookingService.getAdminOverview();
+    const session = await resolveSession(request, ['ADMIN', 'APPROVER', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER']);
+    const summary = await bookingService.getAdminOverview(session.user);
     return successResponse(summary);
   } catch (error) {
     return errorResponse(error);

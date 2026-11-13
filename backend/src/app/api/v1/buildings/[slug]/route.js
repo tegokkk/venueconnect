@@ -17,7 +17,7 @@ export async function GET(request, { params }) {
 
 export async function PATCH(request, { params }) {
   try {
-    const session = await resolveSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN', 'PAYMENT_VERIFIER']);
     const { slug } = await params;
     const parsed = updateBuildingSchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {

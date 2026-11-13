@@ -1,3 +1,4 @@
+import { Suspense } from 'react';
 import MemberBookingsDashboard from './member-bookings';
 
 export const metadata = {
@@ -6,5 +7,9 @@ export const metadata = {
 };
 
 export default function MemberDashboard() {
-  return <MemberBookingsDashboard />;
+  return (
+    <Suspense fallback={<p role="status">Memuat dashboard pemohon…</p>}>
+      <MemberBookingsDashboard />
+    </Suspense>
+  );
 }

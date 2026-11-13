@@ -4,6 +4,5 @@ export const metadata = {
 };
 
 export default function PembayaranLayout({ children }) {
-  return children;
+  return <div className="w-full">{children}</div>;
 }
-

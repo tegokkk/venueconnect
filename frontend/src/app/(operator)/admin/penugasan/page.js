@@ -4,9 +4,10 @@ import { useCallback, useEffect, useState } from 'react';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { createBuildingAssignment, getAdminBuildings, getBuildingAssignments, removeBuildingAssignment } from '@/lib/api-client';
 import InstitutionalAccountsPanel from './institutional-accounts-panel';
+import IdentityReviewPanel from './identity-review-panel';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
 
-const roleLabels = { BUILDING_OFFICER: 'Penjaga Gedung (Pemegang Kunci)' };
+const roleLabels = { APPROVER: 'Pejabat Penyetuju', BUILDING_OFFICER: 'Penjaga Gedung (Pemegang Kunci)' };
 
 export default function BuildingAssignmentsPage() {
   const [assignments, setAssignments] = useState([]);
@@ -84,25 +85,23 @@ export default function BuildingAssignmentsPage() {
   }
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6">
-      <header className="rounded-[22px] border border-[#E1E5E1] bg-white p-6 shadow-2xs">
-        <p className="text-xs font-bold uppercase tracking-wider text-[#245C4D]">
-          Subbagian Rumah Tangga · Ruang Kerja ADMIN
-        </p>
-        <h1 className="mt-1 text-2xl font-bold text-[#17191B] sm:text-3xl">
+    <div className="space-y-5">
+      <header className="rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:p-5">
+        <h1 className="text-base font-bold text-[#17191B] sm:text-lg">
           Akun Institusi &amp; Penugasan Gedung
         </h1>
-        <p className="mt-1 text-sm leading-relaxed text-[#626A6C]">
-          Verifikasi kategori akun sivitas Polinela dan tetapkan kewenangan petugas gedung (Approver / Building Officer).
+        <p className="mt-0.5 text-xs text-[#626A6C]">
+          Verifikasi kategori akun sivitas Polinela dan tetapkan penugasan petugas gedung.
         </p>
       </header>
 
       <InstitutionalAccountsPanel />
+      <IdentityReviewPanel />
 
-      <section className="rounded-[22px] border border-[#E1E5E1] bg-white p-6 shadow-2xs">
-        <h2 className="text-lg font-bold text-[#17191B]">Beri Penugasan Gedung</h2>
-        <p className="mt-1 text-sm text-[#626A6C]">
-          Otorisasi akun sebagai Dosen atau Pegawai terlebih dahulu pada panel di atas, lalu tetapkan gedung kerja di bawah ini.
+      <section className="rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:p-5">
+        <h2 className="text-base font-bold text-[#17191B]">Beri Penugasan Gedung</h2>
+        <p className="mt-0.5 text-xs text-[#626A6C]">
+          Tetapkan gedung kerja bagi petugas yang telah terotorisasi.
         </p>
         <form onSubmit={assign} className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="block text-sm font-semibold text-[#17191B]">

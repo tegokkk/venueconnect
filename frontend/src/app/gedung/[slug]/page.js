@@ -188,13 +188,13 @@ export default async function BuildingDetail({ params, searchParams }) {
       </div>
 
       {/* Main Layout Grid: Content + Sticky Action Panel */}
-      <div className="grid gap-8 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-3">
         {/* Left 2 Cols: Details & Tabs */}
         <div className="min-w-0 space-y-8 lg:col-span-2">
           {/* Section Navigation Pills */}
           <nav
             aria-label="Bagian detail gedung"
-            className="sticky top-17 z-20 flex max-w-full gap-1.5 overflow-x-auto rounded-full border border-[#E1E5E1] bg-white/95 p-1.5 shadow-xs backdrop-blur-md"
+            className="flex max-w-full flex-wrap gap-1.5 rounded-2xl lg:sticky lg:top-17 lg:z-20 border border-[#E1E5E1] bg-white/95 p-1.5 shadow-xs backdrop-blur-md"
           >
             {[
               ['informasi', 'Informasi', Info],
@@ -206,7 +206,7 @@ export default async function BuildingDetail({ params, searchParams }) {
               <a
                 key={id}
                 href={`#${id}`}
-                className="inline-flex min-h-10 shrink-0 items-center gap-2 rounded-full px-4 py-2 text-xs font-semibold text-[#17191B] transition-colors hover:bg-[#F4F5F2]"
+                className="inline-flex min-h-11 items-center gap-2 rounded-full px-3 sm:px-4 py-2 text-xs font-semibold text-[#17191B] transition-colors hover:bg-[#F4F5F2]"
               >
                 <IconComponent size={15} className="text-[#245C4D]" aria-hidden="true" />
                 <span>{label}</span>
@@ -432,14 +432,24 @@ export default async function BuildingDetail({ params, searchParams }) {
               </div>
             </dl>
 
-            <div className="mt-6">
-              <Link
-                href={`/pinjam/${building.slug}?purpose=${purpose}`}
-                className="inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#17191B] px-5 py-3 text-sm font-semibold text-white transition-colors hover:bg-[#245C4D]"
+            <div className="mt-6 flex flex-col gap-2.5">
+              <a
+                href="#jadwal"
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[#17191B] bg-white px-5 py-2.5 text-sm font-semibold text-[#17191B] transition-colors hover:bg-[#F4F5F2]"
               >
-                <span>{purpose === 'loan' ? 'Ajukan Peminjaman Gedung' : 'Ajukan Penyewaan Gedung'}</span>
+                <Calendar size={16} className="text-[#245C4D]" aria-hidden="true" />
+                <span>Cek Tanggal &amp; Jadwal Kosong</span>
+              </a>
+              <Link
+                href={`/dashboard/ajukan?gedung=${building.slug}&purpose=${purpose}`}
+                className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-full bg-[#17191B] px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-[#245C4D]"
+              >
+                <span>Ajukan di Dashboard</span>
                 <ArrowRight size={16} aria-hidden="true" />
               </Link>
+              <p className="text-center text-[11px] text-[#626A6C]">
+                Permohonan peminjaman / penyewaan diajukan resmi melalui dasbor akun Anda.
+              </p>
             </div>
 
             <div className="mt-5 space-y-2.5 border-t border-[#E1E5E1] pt-4 text-xs text-[#626A6C]">

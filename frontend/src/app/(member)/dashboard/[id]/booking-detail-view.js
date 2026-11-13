@@ -26,6 +26,7 @@ import { formatCurrencyAmount } from '@/lib/currency-format';
 import { getApiErrorState } from '@/lib/api-error-state';
 import StatusBadge from '@/components/status-badge';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
+import ServiceInformation from '@/components/service-information';
 
 function formatRateSnapshot(snapshot) {
   if (!snapshot?.amount) return null;
@@ -40,8 +41,10 @@ function safeDownloadName(value, fallback) {
   return fileName?.replace(/[\x00-\x1f<>:"|?*]/g, '_') || fallback;
 }
 
-export default function BookingDetailView({ bookingId, adminMode = false }) {
+export default function BookingDetailView({ bookingId, adminMode = false, backHref = '/dashboard' }) {
   const [booking, setBooking] = useState(null);
+  const capabilities = booking?.capabilities || {};
+  const canVerify = Boolean(capabilities.canVerifyPayment);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -213,7 +216,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
             </button>
           )}
           <Link
-            href={adminMode ? '/admin' : '/dashboard'}
+            href={adminMode ? '/admin' : backHref}
             className="inline-flex min-h-11 items-center rounded-full bg-[#17191B] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#2F3336]"
           >
             {adminMode ? 'Kembali ke Antrean Operator' : 'Kembali ke Pengajuan Saya'}
@@ -236,7 +239,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
     <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <Link
-          href={adminMode ? '/admin' : '/dashboard'}
+          href={adminMode ? '/admin' : backHref}
           className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[#17191B] hover:text-[#245C4D]"
         >
           <ArrowLeft size={16} aria-hidden="true" />
@@ -254,7 +257,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
       <header className="flex flex-wrap items-start justify-between gap-4 rounded-[22px] border border-[#E1E5E1] bg-white p-6 shadow-2xs sm:p-8">
         <div>
           <p className="text-xs font-bold uppercase tracking-wider text-[#626A6C]">Nomor Referensi Pengajuan</p>
-          <p className="mt-1 font-mono text-sm font-bold text-[#245C4D]">{booking.publicReference}</p>
+          <p className="mt-1 font-mono text-sm font-bold tracking-tight text-[#245C4D] whitespace-nowrap">{booking.publicReference}</p>
           <h1 className="mt-2 text-2xl font-bold text-[#17191B] sm:text-3xl">{booking.eventName}</h1>
         </div>
         <StatusBadge status={booking.status} className="px-3.5 py-1.5 text-sm" />
@@ -493,7 +496,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
                       {document.fileName} · {Math.ceil(document.fileSize / 1024)} KB
                     </span>
                   </span>
-                  {developmentActionsEnabled && (
+                  {developmentActionsEnabled && (!adminMode || capabilities.canReadDocuments) && (
                     <button
                       type="button"
                       onClick={() => handleDownload(document)}
@@ -511,7 +514,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
             <p className="mt-2 text-sm text-[#626A6C]">Berkas PDF belum diunggah.</p>
           )}
 
-          {canEditStudentDocument && developmentActionsEnabled && (
+          {canEditStudentDocument && (
             <div className="mt-4 space-y-3 border-t border-[#E1E5E1] pt-4">
               <label htmlFor="booking-document" className="block text-sm font-semibold text-[#17191B]">
                 {booking.documents?.length ? 'Ganti' : 'Unggah'} berkas PDF (Maksimal 5 MB)
@@ -542,7 +545,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
       )}
 
       {/* Submit Student Draft */}
-      {!adminMode && developmentActionsEnabled && booking.applicantCategory === 'MAHASISWA' && booking.status === 'DRAFT' && (
+      {!adminMode && booking.applicantCategory === 'MAHASISWA' && booking.status === 'DRAFT' && (
         <section className="rounded-[20px] border border-[#E1E5E1] bg-white p-6 shadow-2xs">
           <h2 className="text-lg font-bold text-[#17191B]">Kirim Draf Pengajuan Mahasiswa</h2>
           <p className="mt-1.5 text-sm text-[#626A6C]">
@@ -600,6 +603,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
         (booking.status === 'AWAITING_PAYMENT' || (booking.payments?.length ?? 0) > 0) && (
           <section className="rounded-[20px] border border-[#E1E5E1] bg-white p-6 shadow-2xs">
             <h2 className="text-lg font-bold text-[#17191B]">Pembayaran Sewa</h2>
+            <div className="mt-4"><ServiceInformation paymentOnly /></div>
             <p className="mt-1.5 text-sm text-[#626A6C]">
               {booking.status === 'AWAITING_PAYMENT'
                 ? 'Catat nomor referensi pembayaran setelah Anda menyelesaikan transfer sesuai instruksi resmi pengelola, lalu unggah bukti bayar untuk diperiksa VERIFIER.'
@@ -733,12 +737,14 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
                 Status tagihan dan bukti pembayaran yang diunggah oleh pemohon sewa.
               </p>
             </div>
-            <Link
-              href="/admin/pembayaran"
-              className="rounded-xl border border-[#D9DFD9] bg-[#F4F5F2] px-3.5 py-2 text-xs font-semibold text-[#17191B] hover:bg-white"
-            >
-              Buka Antrean Verifikasi Bayar
-            </Link>
+            {canVerify && (
+              <Link
+                href="/admin/pembayaran"
+                className="rounded-xl border border-[#D9DFD9] bg-[#F4F5F2] px-3.5 py-2 text-xs font-semibold text-[#17191B] hover:bg-white"
+              >
+                Buka Antrean Verifikasi Bayar
+              </Link>
+            )}
           </div>
 
           {(booking.payments ?? []).length === 0 ? (
@@ -765,7 +771,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
                               : 'Belum Dibayar'}
                       </span>
                     </p>
-                    {payment.proof && (
+                    {payment.proof && capabilities.canReadPaymentProof && (
                       <button
                         type="button"
                         onClick={() => handlePaymentProofDownload(payment)}
@@ -790,7 +796,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
       )}
 
       {/* Admin View of Approval Decision when status === AWAITING_APPROVAL */}
-      {adminMode && developmentActionsEnabled && booking.status === 'AWAITING_APPROVAL' && (
+      {adminMode && capabilities.canApprove && developmentActionsEnabled && (
         <section className="rounded-[20px] border border-[#E1E5E1] bg-white p-6 shadow-2xs">
           <h2 className="text-lg font-bold text-[#17191B]">Keputusan Persetujuan Akhir (APPROVER / ADMIN)</h2>
           <p className="mt-1 text-sm text-[#626A6C]">
@@ -899,12 +905,12 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
                 Catatan serah-terima kunci oleh petugas gedung serta penutupan transaksi.
               </p>
             </div>
-            <Link
+            {capabilities.canViewUsage && <Link
               href="/admin/handover"
               className="rounded-xl border border-[#D9DFD9] bg-[#F4F5F2] px-3.5 py-2 text-xs font-semibold text-[#17191B] hover:bg-white"
             >
               Buka Halaman Serah-Terima Kunci
-            </Link>
+            </Link>}
           </div>
 
           <div className="mt-3 rounded-xl border border-[#E1E5E1] bg-[#F8F9F7] p-4 text-sm text-[#17191B]">
@@ -939,7 +945,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
             )}
           </div>
 
-          {booking.status === 'CONFIRMED' && (!booking.usageHandover || booking.usageHandover.keyReturnedAt) && (
+          {capabilities.canComplete && (
             <div className="mt-4">
               <button
                 type="button"
@@ -960,7 +966,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
       )}
 
       {/* Admin Review Section */}
-      {adminMode && developmentActionsEnabled && ['SUBMITTED', 'UNDER_REVIEW'].includes(booking.status) && (
+      {adminMode && capabilities.canReview && developmentActionsEnabled && (
         <section className="rounded-[20px] border border-[#E1E5E1] bg-white p-6 shadow-2xs">
           <h2 className="text-lg font-bold text-[#17191B]">Keputusan Pemeriksaan Pengelola (ADMIN)</h2>
           <p className="mt-1 text-sm text-[#626A6C]">
@@ -988,7 +994,7 @@ export default function BookingDetailView({ bookingId, adminMode = false }) {
                 {booking.status === 'UNDER_REVIEW' && booking.applicantCategory !== 'MAHASISWA' && (
                   <option value="FORWARD">Teruskan ke Approver</option>
                 )}
-                {booking.status === 'UNDER_REVIEW' && <option value="REJECT">Tolak pengajuan</option>}
+                {['SUBMITTED', 'UNDER_REVIEW'].includes(booking.status) && <option value="REJECT">Tolak pengajuan</option>}
               </select>
             </div>
 

@@ -134,6 +134,10 @@ export function getCurrentUser() {
   return apiClient.get('/me', { cache: 'no-store' });
 }
 
+export function getServiceInformation() {
+  return apiClient.get('/service-info', { cache: 'no-store' });
+}
+
 export function getAdminBookingSummary() {
   return apiClient.get('/admin/bookings/summary', { cache: 'no-store' });
 }
@@ -305,18 +309,19 @@ export async function getBuildingTerms(identifier) {
   return payload.data;
 }
 
-export function getAvailability({ buildingId, startDate, endDate }) {
+export function getAvailability({ buildingId, startDate, endDate, signal }) {
   const params = new URLSearchParams({
     buildingId,
     startDate: new Date(startDate).toISOString(),
     endDate: new Date(endDate).toISOString()
   });
-  return apiClient.get(`/availability?${params}`, { cache: 'no-store' });
+  return apiClient.get(`/availability?${params}`, { cache: 'no-store', signal });
 }
 
-export function getMyBookings({ page = 1, pageSize = 20, status } = {}) {
+export function getMyBookings({ page = 1, pageSize = 20, status, search } = {}) {
   const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   if (status) params.set('status', status);
+  if (search) params.set('search', search);
   return apiClient.get(`/bookings?${params}`, { cache: 'no-store' });
 }
 

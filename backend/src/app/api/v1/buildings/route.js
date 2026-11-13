@@ -40,7 +40,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await resolveSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN', 'PAYMENT_VERIFIER']);
     const parsed = createBuildingSchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {
       throw new ValidationError('Invalid building data', parsed.error.format());

@@ -7,7 +7,7 @@ import { prisma } from '@/server/db/prisma';
 import { containsSensitiveInput, createProcessRateLimiter } from './assistant-guard';
 import { createSharedAssistantRateLimiter } from './assistant-rate-limit.service';
 
-const MODEL_ID = 'gemini-3.1-flash-lite';
+const MODEL_ID = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
 const MAX_STEPS = 5;
 const REQUEST_TIMEOUT_MS = 20_000;
 const MAX_RANGE_MS = 31 * 24 * 60 * 60 * 1000;

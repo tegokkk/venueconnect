@@ -6,6 +6,18 @@ on:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: venueconnect
+          POSTGRES_PASSWORD: ci-only
+          POSTGRES_DB: venueconnect_ci
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U venueconnect -d venueconnect_ci"
+          --health-interval 10s --health-timeout 5s --health-retries 5
     env:
       DATABASE_URL: postgresql://venueconnect:ci-only@localhost:5432/venueconnect_ci?schema=public
       BETTER_AUTH_SECRET: ci-build-only-secret-with-more-than-32-characters
@@ -31,6 +43,9 @@ jobs:
       - name: Frontend calendar tests
         run: node --test test/*.test.mjs
         working-directory: frontend
+      - name: Identity, booking and payment integration tests
+        run: npm run test:identity-isolated && npm run test:booking-isolated && npm run test:payment-isolated && npm run test:roles-isolated
+        working-directory: backend
       - name: Lint backend
         run: npm run lint
         working-directory: backend

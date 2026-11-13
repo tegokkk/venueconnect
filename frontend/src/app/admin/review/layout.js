@@ -4,6 +4,6 @@ export const metadata = {
 };
 
 export default function ReviewLayout({ children }) {
-  return children;
+  return <div className="w-full">{children}</div>;
 }
 

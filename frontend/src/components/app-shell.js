@@ -10,15 +10,21 @@ import AssistantWidget from '@/components/assistant-widget';
 
 export default function AppShell({ children }) {
   const pathname = usePathname() || '';
-  const isOperatorRoute =
+  const isWorkspaceRoute =
     pathname === '/admin' ||
     pathname.startsWith('/admin/') ||
     pathname === '/persetujuan' ||
-    pathname.startsWith('/persetujuan/');
+    pathname.startsWith('/persetujuan/') ||
+    pathname === '/dashboard' ||
+    pathname.startsWith('/dashboard/') ||
+    pathname === '/akun' ||
+    pathname.startsWith('/akun/') ||
+    pathname === '/notifikasi' ||
+    pathname.startsWith('/notifikasi/');
 
-  if (isOperatorRoute) {
+  if (isWorkspaceRoute) {
     return (
-      <div id="main-content" tabIndex={-1} className="min-h-screen bg-[#F4F5F2] text-[#17191B]">
+      <div className="min-h-screen bg-[#F4F5F2] text-[#17191B]">
         {children}
       </div>
     );
@@ -115,13 +121,6 @@ export default function AppShell({ children }) {
                         Pusat Bantuan &amp; Panduan
                       </Link>
                     </li>
-                    {process.env.NODE_ENV !== 'production' && (
-                      <li>
-                        <Link href="/jadwal/demo" className="hover:text-[#17191B] transition-colors">
-                          Pratinjau Interaktif Kalender
-                        </Link>
-                      </li>
-                    )}
                     <li>
                       <Link href="/masuk" className="hover:text-[#17191B] transition-colors">
                         Masuk ke Akun Pemohon
@@ -149,7 +148,7 @@ export default function AppShell({ children }) {
                     </li>
                     <li className="flex items-start gap-2.5 rounded-2xl border border-[#E1E5E1] bg-[#F4F5F2] p-3 text-xs leading-relaxed text-[#626A6C]">
                       <Info size={15} className="mt-0.5 shrink-0 text-[#854D0E]" aria-hidden="true" />
-                      <span>Kontak loket verifikasi dan jam layanan operasional ditampilkan setelah ditetapkan secara resmi oleh pengelola.</span>
+                      <span>Kontak loket verifikasi dan jam layanan operasional tersedia di pusat bantuan setelah ditetapkan pengelola. <Link href="/privasi" className="underline">Informasi penggunaan data</Link></span>
                     </li>
                   </ul>
                 </div>

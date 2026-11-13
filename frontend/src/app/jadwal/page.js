@@ -79,12 +79,12 @@ export default async function JadwalPage({ searchParams }) {
                 ))}
               </select>
             </label>
-            <Button type="submit" variant="ink">
+            <Button type="submit" variant="ink" className="min-h-11 w-full sm:w-auto">
               Tampilkan Jadwal
             </Button>
             <Link
               href={`/gedung?purpose=${purpose}`}
-              className="inline-flex min-h-11 items-center px-3 text-sm font-semibold text-[#17191B] hover:text-[#245C4D] hover:underline"
+              className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center px-3 text-sm font-semibold text-[#17191B] hover:text-[#245C4D] hover:underline"
             >
               Kembali ke katalog gedung
             </Link>
@@ -129,13 +129,13 @@ export default async function JadwalPage({ searchParams }) {
                 </div>
 
                 <div className="mt-5 flex flex-wrap items-center gap-3 border-t border-[#E1E5E1] pt-4">
-                  <Button asChild variant="ink" className="gap-2">
-                    <Link href={`/pinjam/${selectedBuilding.slug}?purpose=${purpose}`}>
-                      <span>{purpose === 'rental' ? 'Ajukan Penyewaan Gedung Ini' : 'Ajukan Peminjaman Gedung Ini'}</span>
+                  <Button asChild variant="ink" className="min-h-11 w-full sm:w-auto gap-2">
+                    <Link href={`/dashboard/ajukan?gedung=${selectedBuilding.slug}&purpose=${purpose}`}>
+                      <span>Ajukan di Dashboard</span>
                       <ArrowRight size={15} aria-hidden="true" />
                     </Link>
                   </Button>
-                  <Button asChild variant="outline">
+                  <Button asChild variant="outline" className="min-h-11 w-full sm:w-auto">
                     <Link href={`/gedung/${selectedBuilding.slug}?purpose=${purpose}`}>
                       Rincian Gedung &amp; Syarat
                     </Link>

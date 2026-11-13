@@ -51,7 +51,7 @@ export default function UsagePanel({ mode = 'handover', defaultFilter = 'ALL' })
   const [drafts, setDrafts] = useState({});
   const [confirmTarget, setConfirmTarget] = useState(null);
   const [stageFilter, setStageFilter] = useState(defaultFilter);
-  const [userRoles, setUserRoles] = useState(['ADMIN', 'BUILDING_OFFICER']);
+  const [userRoles, setUserRoles] = useState([]);
 
   useEffect(() => {
     getCurrentUser()
@@ -172,18 +172,20 @@ export default function UsagePanel({ mode = 'handover', defaultFilter = 'ALL' })
   return (
     <section
       aria-labelledby="usage-panel-title"
-      className="space-y-5 rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:p-6"
+      className="space-y-4 rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:px-5 sm:py-4"
     >
-      <header className="flex flex-col gap-3 border-b border-[#E1E5E1] pb-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E1E5E1] pb-3">
+        <div className="flex items-center gap-2">
           <h2 id="usage-panel-title" className="text-base font-bold text-[#17191B]">
             {isCompletion
-              ? 'Penyelesaian Akhir Penggunaan Gedung'
-              : 'Daftar Penyerahan Kunci, Pengembalian & Penyelesaian'}
+              ? 'Penyelesaian Penggunaan Gedung'
+              : 'Serah-Terima Kunci & Penggunaan'}
           </h2>
-          <p className="mt-0.5 text-xs text-[#626A6C]">
-            Petugas Gedung mencatat penyerahan kunci (Check-in) dan pengembalian kunci (Check-out), kemudian Admin menutup penggunaan menjadi Selesai.
-          </p>
+          {pageMeta && (
+            <span className="inline-flex h-5 items-center rounded-md border border-[#D9DFD9] bg-[#F4F5F2] px-2 text-[11px] font-bold text-[#17191B]">
+              {pageMeta.total} agenda
+            </span>
+          )}
         </div>
         <Button
           type="button"
@@ -195,15 +197,15 @@ export default function UsagePanel({ mode = 'handover', defaultFilter = 'ALL' })
             refresh();
           }}
           disabled={loading}
-          className="inline-flex items-center gap-1.5 rounded-xl text-xs"
+          className="inline-flex h-8 items-center gap-1.5 rounded-lg text-xs"
         >
-          <RotateCcw size={13} />
+          <RotateCcw size={12} />
           <span>Muat Ulang</span>
         </Button>
       </header>
 
       {/* Filter Tabs */}
-      <div className="flex flex-wrap items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1 rounded-xl border border-[#E1E5E1] bg-[#F4F5F2] p-1">
         {FILTER_TABS.map((tab) => {
           const active = stageFilter === tab.id;
           return (
@@ -216,10 +218,10 @@ export default function UsagePanel({ mode = 'handover', defaultFilter = 'ALL' })
                 setStageFilter(tab.id);
                 setPage(1);
               }}
-              className={`rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+              className={`h-7 rounded-lg px-2.5 text-xs font-semibold transition-colors ${
                 active
-                  ? 'bg-[#17191B] text-white'
-                  : 'border border-[#D9DFD9] bg-[#F4F5F2]/70 text-[#3B4042] hover:bg-[#E8ECE9]'
+                  ? 'bg-[#17191B] text-white shadow-xs'
+                  : 'text-[#505759] hover:bg-white/80 hover:text-[#17191B]'
               }`}
             >
               {tab.label}
@@ -269,14 +271,14 @@ export default function UsagePanel({ mode = 'handover', defaultFilter = 'ALL' })
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-mono text-xs font-bold text-[#17191B]">
+                      <span className="font-mono text-xs font-bold tracking-tight text-[#17191B] whitespace-nowrap">
                         {row.publicReference}
                       </span>
                       <span className="text-sm font-bold text-[#17191B]">
                         · {row.building?.name}
                       </span>
                       <span
-                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold ${
+                        className={`rounded px-1.5 py-0.5 text-[10px] font-bold whitespace-nowrap ${
                           row.bookingType === 'RENTAL'
                             ? 'bg-amber-100 text-amber-900'
                             : 'bg-emerald-100 text-emerald-900'
@@ -285,7 +287,7 @@ export default function UsagePanel({ mode = 'handover', defaultFilter = 'ALL' })
                         {row.bookingType === 'RENTAL' ? 'Penyewaan' : 'Peminjaman'}
                       </span>
                       {isOverdue && (
-                        <span className="inline-flex items-center gap-1 rounded-full border border-[#F2C9C4] bg-[#FDECEB] px-2 py-0.5 text-[10px] font-bold text-[#B42318]">
+                        <span className="inline-flex items-center gap-1 rounded-full border border-[#F2C9C4] bg-[#FDECEB] px-2 py-0.5 text-[10px] font-bold text-[#B42318] whitespace-nowrap">
                           <AlertTriangle size={11} />
                           <span>Melewati Jadwal Selesai</span>
                         </span>
@@ -440,11 +442,11 @@ export default function UsagePanel({ mode = 'handover', defaultFilter = 'ALL' })
                       )
                     )}
 
-                    {canCompleteBooking && (isCompletion || !handover || handover?.keyReturnedAt) && (
+                    {canCompleteBooking && handover?.keyGivenAt && handover?.keyReturnedAt && new Date(row.startsAt) <= new Date() && (
                       <Button
                         type="button"
                         variant={handover?.keyReturnedAt ? 'default' : 'outline'}
-                        disabled={busy || Boolean(handover && !handover.keyReturnedAt)}
+                        disabled={busy}
                         onClick={() => runAction(row, 'complete')}
                         className="inline-flex items-center gap-1.5 rounded-xl text-xs font-semibold"
                       >

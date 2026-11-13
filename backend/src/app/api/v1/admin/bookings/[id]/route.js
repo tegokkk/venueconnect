@@ -4,18 +4,21 @@ import { resolveSession } from '@/server/auth/session';
 import { NotFoundError, ValidationError } from '@/server/errors';
 import { toBookingDto } from '@/server/dto/booking.dto';
 import { successResponse, errorResponse } from '@/lib/api-response';
+import { getOperatorAccessContext, getBookingCapabilities, pendingApprovalSelection } from '@/server/auth/operator-access';
 
 export async function GET(request, { params }) {
   try {
-    await resolveSession(request, ['ADMIN', 'APPROVER', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER']);
+    const session = await resolveSession(request, ['ADMIN', 'APPROVER', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER']);
+    const context = await getOperatorAccessContext(prisma, session.user);
     const { id } = await params;
     if (!z.string().uuid().safeParse(id).success) {
       throw new ValidationError('Booking id must be a UUID');
     }
 
-    const booking = await prisma.booking.findUnique({
-      where: { id },
+    const booking = await prisma.booking.findFirst({
+      where: { AND: [{ id }, context.scope] },
       include: {
+        approvalSteps: pendingApprovalSelection,
         requester: {
           select: {
             id: true,
@@ -46,14 +49,15 @@ export async function GET(request, { params }) {
     });
     if (!booking) throw new NotFoundError('Booking not found');
 
-    const [overlappingBookings, overlappingBlocks] = await Promise.all([
+    const overlap = {
+      id: { not: booking.id }, buildingId: booking.buildingId,
+      status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'AWAITING_APPROVAL', 'AWAITING_PAYMENT', 'CONFIRMED'] },
+      startsAt: { lt: booking.endsAt }, endsAt: { gt: booking.startsAt }
+    };
+    const [overlappingBookings, overlappingBlocks, overlapCount] = await Promise.all([
       prisma.booking.findMany({
         where: {
-          id: { not: booking.id },
-          buildingId: booking.buildingId,
-          status: { in: ['SUBMITTED', 'UNDER_REVIEW', 'AWAITING_APPROVAL', 'AWAITING_PAYMENT', 'CONFIRMED'] },
-          startsAt: { lt: booking.endsAt },
-          endsAt: { gt: booking.startsAt }
+          AND: [overlap, context.scope]
         },
         orderBy: { startsAt: 'asc' },
         select: {
@@ -79,14 +83,17 @@ export async function GET(request, { params }) {
           startsAt: true,
           endsAt: true
         }
-      })
+      }),
+      prisma.booking.count({ where: overlap })
     ]);
 
     booking.scheduleConflicts = {
-      hasConflict: overlappingBookings.length > 0 || overlappingBlocks.length > 0,
+      hasConflict: overlapCount > 0 || overlappingBlocks.length > 0,
+      hasRestrictedConflicts: overlapCount > overlappingBookings.length,
       overlappingBookings,
       overlappingBlocks
     };
+    booking.capabilities = getBookingCapabilities(context, booking);
 
     return successResponse(toBookingDto(booking));
   } catch (error) {

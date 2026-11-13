@@ -15,6 +15,7 @@ services:
       retries: 10
 
   backend:
+    image: venueconnect-backend-staging:local
     build:
       context: ../backend
     restart: unless-stopped
@@ -55,20 +56,20 @@ services:
       BACKEND_API_ORIGIN: http://backend:3001
 
   expiry_scheduler:
-    image: curlimages/curl:8
+    image: venueconnect-backend-staging:local
     restart: unless-stopped
     depends_on:
       - backend
     environment:
       JOB_SECRET: ${JOB_SECRET:?Set JOB_SECRET}
-    entrypoint: ["/bin/sh", "-c"]
-    command: >-
-      while true; do
-        curl --fail --silent --show-error --max-time 30 -X POST
-        -H "Authorization: Bearer $${JOB_SECRET}"
-        http://backend:3001/api/internal/jobs/expire-bookings || exit 1;
-        sleep 60;
-      done
+      BACKEND_API_ORIGIN: http://backend:3001
+    command: ["node", "scripts/expiry-worker.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "scripts/expiry-worker.mjs", "--health"]
+      interval: 60s
+      timeout: 10s
+      start_period: 90s
+      retries: 2
 
   web:
     image: caddy:2

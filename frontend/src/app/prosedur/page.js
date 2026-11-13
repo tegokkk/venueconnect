@@ -35,14 +35,14 @@ const CIVITAS_STEPS = [
   {
     step: '02',
     title: 'Pengisian Formulir & Dokumen',
-    desc: 'Masuk dengan akun civitas Polinela (@polinela.ac.id). Lengkapi nama kegiatan, perkiraan peserta, penanggung jawab, serta unggah surat permohonan/proposal kegiatan dalam format PDF (maks. 5 MB) dan KTM pemohon.',
+    desc: 'Masuk dengan akun institusi yang telah diotorisasi. Ajukan verifikasi KTM atau kartu institusi melalui Profil & Identitas bila kategori Anda masih umum. Lengkapi kegiatan dan jadwal; mahasiswa wajib mengunggah proposal PDF maksimal 5 MB pada pengajuan.',
     badge: 'Unggah Berkas',
   },
   {
     step: '03',
     title: 'Verifikasi & Persetujuan',
     desc: 'Pengelola Subbagian Rumah Tangga memeriksa kesesuaian dokumen dan menyetujui peminjaman tanpa dipungut biaya sewa gedung. Status dapat dipantau langsung di dashboard akun.',
-    badge: '1–2 Hari Kerja',
+    badge: 'Pemeriksaan Petugas',
   },
   {
     step: '04',
@@ -61,15 +61,15 @@ const RENTAL_STEPS = [
   },
   {
     step: '02',
-    title: 'Pengajuan Surat & Identitas (KTP)',
-    desc: 'Masuk dengan akun umum atau daftar baru. Isi peruntukan acara, kontak penanggung jawab, unggah KTP serta surat permohonan sewa resmi berbadan hukum/pribadi.',
-    badge: 'Identitas Resmi',
+    title: 'Pengajuan Penyewaan',
+    desc: 'Daftar dengan email, nomor WhatsApp, dan identitas diri (KTP, SIM, atau paspor), lalu verifikasi email. Lengkapi rincian acara, jadwal, fasilitas dan konfirmasi tarif pada formulir penyewaan.',
+    badge: 'Akun Terverifikasi',
   },
   {
     step: '03',
-    title: 'Penerbitan Invoice & Pembayaran',
+    title: 'Instruksi Pembayaran & Konfirmasi',
     desc: 'Setelah jadwal dan kesiapan ruang disetujui, sistem menerbitkan instruksi pembayaran resmi. Pemohon melakukan pembayaran sesuai tenggat dan mengunggah bukti bayar.',
-    badge: 'Verifikasi Otomatis',
+    badge: 'Verifikasi Petugas',
   },
   {
     step: '04',
@@ -82,7 +82,7 @@ const RENTAL_STEPS = [
 const FAQS = [
   {
     q: 'Berapa hari sebelum acara pengajuan harus dikirimkan?',
-    a: 'Untuk peminjaman internal mahasiswa/dosen, pengajuan dianjurkan paling lambat H-7 sebelum acara agar proses persetujuan dan penyiapan fasilitas pendukung berjalan lancar. Untuk penyewaan umum eksternal, dianjurkan H-14 hari kerja.',
+    a: 'Ajukan sebelum waktu kegiatan dan sediakan waktu untuk pemeriksaan pengelola. Batas minimum pengajuan serta target waktu pemeriksaan mengikuti ketetapan resmi yang ditampilkan pada informasi layanan.',
   },
   {
     q: 'Apakah peminjaman oleh civitas Polinela dikenakan biaya?',
@@ -90,7 +90,7 @@ const FAQS = [
   },
   {
     q: 'Format dan ukuran dokumen apa saja yang didukung?',
-    a: 'Dokumen permohonan atau proposal wajib dalam format PDF dengan ukuran maksimal 5 MB. Untuk identitas (KTM mahasiswa atau KTP pemohon umum), dapat berupa foto/scan gambar beresolusi jelas.',
+    a: 'Pendaftaran wajib menyertakan nomor WhatsApp dan identitas sesuai kategori: KTM mahasiswa, kartu pegawai/identitas institusi, atau identitas diri untuk umum. Berkas berupa PDF, JPG, atau PNG maksimal 5 MB. Dokumen permohonan atau proposal kegiatan tetap wajib PDF maksimal 5 MB. Perbaikan identitas dikirim melalui Profil & Identitas.',
   },
   {
     q: 'Bagaimana jika jadwal yang diajukan bentrok dengan kegiatan kampus?',
@@ -98,7 +98,7 @@ const FAQS = [
   },
   {
     q: 'Bagaimana cara konfirmasi pembayaran untuk penyewa luar kampus?',
-    a: 'Setelah pengajuan disetujui pengelola, tautan konfirmasi pembayaran akan muncul di menu Dashboard / Akun Anda. Cukup transfer ke rekening/VA resmi kampus dan unggah foto/tangkapan layar bukti setor.',
+    a: 'Setelah pengajuan disetujui pengelola, tautan konfirmasi pembayaran akan muncul di menu Dashboard / Akun Anda. Cukup transfer ke rekening resmi yang ditampilkan pada detail pembayaran dan unggah foto/tangkapan layar bukti setor.',
   },
 ];
 
@@ -345,12 +345,13 @@ export default function ProsedurPage() {
               Tanyakan ketersediaan kapasitas gedung, rincian fasilitas penunjang, atau estimasi tarif sewa dalam bahasa sehari-hari.
             </p>
           </div>
-          <div className="flex flex-wrap items-center gap-3">
-            <OpenAssistantButton className="rounded-full bg-white text-[#17191B] hover:bg-neutral-100 font-semibold shadow-xs">
-              Tanya Asisten AI Sekarang
+          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
+            <OpenAssistantButton className="min-h-11 w-full sm:w-auto justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#17191B] shadow-xs transition-colors hover:bg-[#F4F5F2]">
+              <Sparkles size={15} className="text-[#245C4D]" aria-hidden="true" />
+              <span>Tanya Asisten AI Sekarang</span>
             </OpenAssistantButton>
-            <Link href="/jadwal">
-              <Button variant="outline" className="rounded-full border-white/25 bg-transparent text-white hover:bg-white/10 font-semibold">
+            <Link href="/jadwal" className="w-full sm:w-auto">
+              <Button variant="outline" className="min-h-11 w-full sm:w-auto rounded-full border-white/25 bg-transparent px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10 hover:text-white">
                 Lihat Kalender Ketersediaan
               </Button>
             </Link>

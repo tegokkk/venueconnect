@@ -1,0 +1,114 @@
+services:
+  postgres:
+    image: postgres:15-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-venueconnect}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a unique POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-venueconnect_db}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-venueconnect}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - venueconnect_net
+
+  backend:
+    image: venueconnect-backend:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${PRODUCTION_DATABASE_URL:?Set PRODUCTION_DATABASE_URL with a URL-encoded password and host postgres}
+      NODE_ENV: production
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?Set BETTER_AUTH_SECRET}
+      BETTER_AUTH_URL: ${BETTER_AUTH_URL:-https://venueconnect.polinela.ac.id}
+      APP_BASE_URL: ${APP_BASE_URL:-https://venueconnect.polinela.ac.id}
+      JOB_SECRET: ${JOB_SECRET:?Set JOB_SECRET}
+      PAYMENT_REVIEW_SLA_HOURS: ${PAYMENT_REVIEW_SLA_HOURS:-24}
+      STORAGE_PROVIDER: s3
+      STORAGE_S3_BUCKET: ${STORAGE_S3_BUCKET:?Set a private S3 bucket}
+      STORAGE_S3_REGION: ${STORAGE_S3_REGION:?Set STORAGE_S3_REGION}
+      STORAGE_S3_ENDPOINT: ${STORAGE_S3_ENDPOINT:-}
+      STORAGE_S3_PATH_STYLE: ${STORAGE_S3_PATH_STYLE:-false}
+      STORAGE_S3_SSE: ${STORAGE_S3_SSE:-AES256}
+      AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID:?Set scoped AWS_ACCESS_KEY_ID}
+      AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY:?Set scoped AWS_SECRET_ACCESS_KEY}
+      SMTP_HOST: ${SMTP_HOST:?Set SMTP_HOST}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:?Set SMTP_USER}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?Set SMTP_PASSWORD}
+      SMTP_FROM: ${SMTP_FROM:?Set SMTP_FROM}
+      AI_ASSISTANT_ENABLED: "false"
+      PUBLIC_RENTAL_OPEN: ${PUBLIC_RENTAL_OPEN:-false}
+      SERVICE_CONTACT_EMAIL: ${SERVICE_CONTACT_EMAIL:-}
+      SERVICE_CONTACT_PHONE: ${SERVICE_CONTACT_PHONE:-}
+      SERVICE_HOURS: ${SERVICE_HOURS:-}
+      PAYMENT_BANK_NAME: ${PAYMENT_BANK_NAME:-}
+      PAYMENT_ACCOUNT_NAME: ${PAYMENT_ACCOUNT_NAME:-}
+      PAYMENT_ACCOUNT_NUMBER: ${PAYMENT_ACCOUNT_NUMBER:-}
+      SERVICE_CANCELLATION_POLICY: ${SERVICE_CANCELLATION_POLICY:-}
+      SERVICE_REFUND_POLICY: ${SERVICE_REFUND_POLICY:-}
+      SERVICE_DATA_RETENTION_POLICY: ${SERVICE_DATA_RETENTION_POLICY:-}
+      SERVICE_POLICY_REFERENCE: ${SERVICE_POLICY_REFERENCE:-}
+    ports:
+      - "127.0.0.1:3001:3001"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 10s
+      start_period: 60s
+      retries: 3
+    networks:
+      - venueconnect_net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      args:
+        BACKEND_API_ORIGIN: http://backend:3001
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      NODE_ENV: production
+      BACKEND_API_ORIGIN: http://backend:3001
+    ports:
+      - "127.0.0.1:3000:3000"
+    networks:
+      - venueconnect_net
+
+  expiry_scheduler:
+    image: venueconnect-backend:local
+    restart: unless-stopped
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      BACKEND_API_ORIGIN: http://backend:3001
+      JOB_SECRET: ${JOB_SECRET:?Set JOB_SECRET}
+    command: ["node", "scripts/expiry-worker.mjs"]
+    healthcheck:
+      test: ["CMD", "node", "scripts/expiry-worker.mjs", "--health"]
+      interval: 60s
+      timeout: 10s
+      start_period: 90s
+      retries: 2
+    networks:
+      - venueconnect_net
+
+volumes:
+  postgres_data:
+
+networks:
+  venueconnect_net:
+    driver: bridge
+

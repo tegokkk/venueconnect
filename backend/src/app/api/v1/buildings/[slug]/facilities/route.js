@@ -7,7 +7,7 @@ import { ValidationError } from '@/server/errors';
 
 export async function POST(request, { params }) {
   try {
-    const session = await resolveSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN', 'PAYMENT_VERIFIER']);
     const { slug } = await params;
     const parsed = attachFacilitySchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {

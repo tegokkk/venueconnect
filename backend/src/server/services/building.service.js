@@ -4,6 +4,7 @@ import { toBuildingDto } from '@/server/dto/building.dto';
 import { prisma } from '@/server/db/prisma';
 import { recordAuditEvent } from './audit.service';
 import { availabilityService } from './availability.service';
+import { getOperatorAccessContext } from '@/server/auth/operator-access';
 
 export class BuildingService {
   async getBuildings(page = 1, pageSize = 20, filters = {}) {
@@ -69,11 +70,12 @@ export class BuildingService {
     };
   }
 
-  async getAdminBuildings(page = 1, pageSize = 20) {
+  async getAdminBuildings(page = 1, pageSize = 20, actor) {
+    const { buildingScope: where } = await getOperatorAccessContext(prisma, actor);
     const skip = (page - 1) * pageSize;
     const [buildings, total] = await Promise.all([
-      buildingRepository.findAllForAdmin({ skip, take: pageSize }),
-      buildingRepository.count()
+      buildingRepository.findAllForAdmin({ skip, take: pageSize, where }),
+      buildingRepository.count(where)
     ]);
 
     return {

@@ -54,6 +54,7 @@ async function request(path, { user, method = 'GET', body, expected = 200, raw =
 
 function bookingInput(buildingId, applicantCategory, dates, label) {
   return {
+    phone: '081234567890',
     buildingId,
     bookingType: applicantCategory === 'UMUM' ? 'RENTAL' : 'INTERNAL',
     applicantCategory,
@@ -223,8 +224,8 @@ try {
   await request(`/bookings/${rental.id}/handover`, { user: admin, method: 'POST', expected: 403, body: { conditionBefore: 'Tidak berwenang' } });
   await request(`/bookings/${rental.id}/handover`, { user: officer, method: 'POST', expected: 201, body: { conditionBefore: 'Baik' } });
   await request(`/bookings/${rental.id}/handover`, { user: officer, method: 'PATCH', body: { conditionAfter: 'Baik' } });
-  const completed = await request(`/bookings/${rental.id}/complete`, { user: admin, method: 'POST', body: {} });
-  assert.equal(completed.data.status, 'COMPLETED');
+  await request(`/bookings/${rental.id}/complete`, { user: admin, method: 'POST', expected: 409, body: {} });
+  assert.equal((await request(`/bookings/${rental.id}`, { user: publicUser })).data.status, 'CONFIRMED');
   console.log('OK: sewa publik, pembayaran manual, penolakan, verifikasi, serah-terima, penyelesaian');
 
   const concurrentDates = slot(3);

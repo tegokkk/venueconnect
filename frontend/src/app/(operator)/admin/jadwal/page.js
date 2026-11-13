@@ -159,22 +159,16 @@ export default function AdminJadwalPage() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Header & Compact Controls */}
       <section className="rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F2EE] px-2 py-0.5 text-[11px] font-bold text-[#173B32]">
-                <CalendarDays size={12} />
-                <span>Jadwal &amp; Ketersediaan Ruang</span>
-              </span>
-            </div>
-            <h1 className="mt-1.5 text-lg font-bold text-[#17191B] sm:text-xl">
-              Kalender Operasional Gedung &amp; Blokir Jadwal
+            <h1 className="text-base font-bold text-[#17191B] sm:text-lg">
+              Kalender Operasional &amp; Blokir Jadwal
             </h1>
             <p className="mt-0.5 text-xs text-[#626A6C]">
-              Periksa kepadatan jadwal peminjaman dan penyewaan (WIB), klik agenda untuk meninjau detail, atau tambahkan blokir jadwal pemeliharaan di bawah.
+              Pilih agenda untuk melihat detail pengajuan atau tambahkan blokir pemeliharaan gedung.
             </p>
           </div>
 
@@ -346,7 +340,7 @@ export default function AdminJadwalPage() {
             {selectedEventItem?.kind === 'BOOKING' && selectedEventItem.booking ? (
               <div className="mt-4 space-y-3 rounded-xl border border-[#E1E5E1] bg-[#F8F9F7] p-3.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="font-mono text-xs font-bold text-[#17191B]">
+                  <span className="font-mono text-xs font-bold tracking-tight text-[#17191B] whitespace-nowrap">
                     {selectedEventItem.booking.publicReference}
                   </span>
                   <StatusBadge status={selectedEventItem.booking.status} />

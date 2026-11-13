@@ -27,10 +27,11 @@ export class BuildingRepository {
     });
   }
 
-  async findAllForAdmin({ skip, take }) {
+  async findAllForAdmin({ skip, take, where }) {
     return prisma.building.findMany({
       skip,
       take,
+      where,
       include: {
         facilities: { include: { facility: true } },
         rates: { orderBy: [{ validFrom: 'desc' }, { id: 'desc' }] }

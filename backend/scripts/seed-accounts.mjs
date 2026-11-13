@@ -6,7 +6,11 @@ import { PrismaClient } from '../src/generated/prisma/client.ts';
 
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required in .env');
 
-const databaseSchema = new URL(process.env.DATABASE_URL).searchParams.get('schema') || 'public';
+const databaseUrl = new URL(process.env.DATABASE_URL);
+if (process.env.NODE_ENV === 'production' || !['localhost', '127.0.0.1', '[::1]'].includes(databaseUrl.hostname)) {
+  throw new Error('Demo accounts can only be seeded into a local development database.');
+}
+const databaseSchema = databaseUrl.searchParams.get('schema') || 'public';
 const adapter = new PrismaPg(
   {
     connectionString: process.env.DATABASE_URL,

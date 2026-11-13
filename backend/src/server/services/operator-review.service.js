@@ -10,7 +10,7 @@ const transitions = {
   START_REVIEW: { from: 'SUBMITTED', to: 'UNDER_REVIEW', action: 'booking.review_started' },
   REQUEST_REVISION: { from: 'UNDER_REVIEW', to: 'REVISION_REQUESTED', action: 'booking.revision_requested' },
   CONFIRM_STUDENT: { from: 'UNDER_REVIEW', to: 'CONFIRMED', action: 'booking.student_confirmed' },
-  REJECT: { from: 'UNDER_REVIEW', to: 'REJECTED', action: 'booking.rejected_by_operator' }
+  REJECT: { from: ['SUBMITTED', 'UNDER_REVIEW'], to: 'REJECTED', action: 'booking.rejected_by_operator' }
 };
 
 export class OperatorReviewService {
@@ -32,7 +32,8 @@ export class OperatorReviewService {
       if (!actor?.isActive || !actor.roles.some(({ role }) => role.name === 'ADMIN')) {
         throw new ForbiddenError('An active operator is required');
       }
-      if (booking.status !== transition.from) {
+      const allowedFrom = Array.isArray(transition.from) ? transition.from : [transition.from];
+      if (!allowedFrom.includes(booking.status)) {
         throw new ConflictError(`Cannot apply ${action} to a booking with status ${booking.status}`);
       }
       if (['REQUEST_REVISION', 'CONFIRM_STUDENT'].includes(action)
@@ -79,7 +80,7 @@ export class OperatorReviewService {
         data: {
           bookingId,
           actorId,
-          fromStatus: transition.from,
+          fromStatus: booking.status,
           toStatus: transition.to,
           note: note || (action === 'START_REVIEW' ? 'Review started' : 'Operator decision recorded')
         }
@@ -89,7 +90,7 @@ export class OperatorReviewService {
         action: transition.action,
         entityType: 'Booking',
         entityId: bookingId,
-        metadata: { fromStatus: transition.from, toStatus: transition.to }
+        metadata: { fromStatus: booking.status, toStatus: transition.to }
       });
       return updated;
     });

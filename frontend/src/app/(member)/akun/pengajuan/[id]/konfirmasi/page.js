@@ -47,7 +47,7 @@ export default async function BookingConfirmation({ params }) {
             <dl className="mt-6 grid gap-4 rounded-[18px] border border-[#E1E5E1] bg-[#F4F5F2] p-5 sm:grid-cols-2">
               <div>
                 <dt className="text-xs font-bold uppercase tracking-wider text-[#626A6C]">Nomor Referensi</dt>
-                <dd className="mt-1 font-mono text-sm font-bold text-[#245C4D]">{booking.publicReference}</dd>
+                <dd className="mt-1 font-mono text-sm font-bold tracking-tight text-[#245C4D] whitespace-nowrap">{booking.publicReference}</dd>
               </div>
               <div>
                 <dt className="text-xs font-bold uppercase tracking-wider text-[#626A6C]">Status Saat Ini</dt>

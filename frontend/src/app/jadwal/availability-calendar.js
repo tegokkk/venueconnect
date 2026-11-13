@@ -138,20 +138,16 @@ export default function AvailabilityCalendar({ buildingId, buildingSlug, purpose
   );
 
   const handleNewEvent = (selectedDate) => {
+    const dateParam =
+      selectedDate && !isNaN(selectedDate.getTime())
+        ? `&date=${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`
+        : '';
     if (buildingSlug) {
-      const dateParam =
-        selectedDate && !isNaN(selectedDate.getTime())
-          ? `&date=${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`
-          : '';
-      router.push(`/pinjam/${buildingSlug}?purpose=${purpose || 'loan'}${dateParam}`);
+      router.push(`/dashboard/ajukan?gedung=${encodeURIComponent(buildingSlug)}&purpose=${purpose || 'loan'}${dateParam}`);
     } else if (buildingId) {
-      const dateParam =
-        selectedDate && !isNaN(selectedDate.getTime())
-          ? `&date=${selectedDate.getFullYear()}-${String(selectedDate.getMonth() + 1).padStart(2, '0')}-${String(selectedDate.getDate()).padStart(2, '0')}`
-          : '';
-      router.push(`/pengajuan/baru?buildingId=${encodeURIComponent(buildingId)}&purpose=${purpose || 'loan'}${dateParam}`);
+      router.push(`/dashboard/ajukan?buildingId=${encodeURIComponent(buildingId)}&purpose=${purpose || 'loan'}${dateParam}`);
     } else {
-      router.push(`/pengajuan/baru`);
+      router.push(`/dashboard/ajukan`);
     }
   };
 
@@ -163,14 +159,14 @@ export default function AvailabilityCalendar({ buildingId, buildingSlug, purpose
           <div
             role="group"
             aria-label="Pilihan tampilan jadwal"
-            className="inline-flex rounded-full border border-[#E1E5E1] bg-[#F4F5F2] p-0.5"
+            className="grid w-full min-w-0 grid-cols-2 rounded-2xl border border-[#E1E5E1] bg-[#F4F5F2] p-0.5 sm:inline-flex sm:w-auto"
           >
             <Button
               aria-pressed={viewMode === 'monthly'}
               type="button"
               variant={viewMode === 'monthly' ? 'ink' : 'ghost'}
               onClick={() => setViewMode('monthly')}
-              className="h-8 gap-1.5 px-3 text-xs font-semibold"
+              className="h-auto min-h-11 min-w-0 gap-1.5 whitespace-normal px-2 text-center text-xs font-semibold sm:px-3"
             >
               <CalendarDays size={13} aria-hidden="true" />
               <span>Kalender Bulanan</span>
@@ -180,7 +176,7 @@ export default function AvailabilityCalendar({ buildingId, buildingSlug, purpose
               type="button"
               variant={viewMode === 'agenda' ? 'ink' : 'ghost'}
               onClick={() => setViewMode('agenda')}
-              className="h-8 gap-1.5 px-3 text-xs font-semibold"
+              className="h-auto min-h-11 min-w-0 gap-1.5 whitespace-normal px-2 text-center text-xs font-semibold sm:px-3"
             >
               <Clock size={13} aria-hidden="true" />
               <span>Agenda &amp; Jam</span>

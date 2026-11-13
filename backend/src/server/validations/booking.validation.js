@@ -1,6 +1,8 @@
 import { z } from 'zod';
+import { phoneSchema } from './phone.validation.js';
 
 export const createBookingSchema = z.object({
+  phone: phoneSchema,
   buildingId: z.string().uuid('Invalid building ID'),
   bookingType: z.enum(['INTERNAL', 'RENTAL']),
   applicantCategory: z.enum(['MAHASISWA', 'DOSEN_PEGAWAI', 'UMUM']),

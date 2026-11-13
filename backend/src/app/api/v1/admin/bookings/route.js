@@ -17,7 +17,7 @@ const sortSchema = z.enum(['createdAt_desc', 'createdAt_asc', 'startsAt_asc', 's
 
 export async function GET(request) {
   try {
-    await resolveSession(request, ['ADMIN', 'APPROVER', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER']);
+    const session = await resolveSession(request, ['ADMIN', 'APPROVER', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER']);
     const { searchParams } = new URL(request.url);
     const { page, pageSize } = parsePagination(searchParams);
 
@@ -66,7 +66,7 @@ export async function GET(request) {
       endDate,
       search,
       sort: sort?.data
-    });
+    }, session.user);
     return successResponse(result.data, 200, result.meta);
   } catch (error) {
     return errorResponse(error);

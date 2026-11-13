@@ -457,7 +457,7 @@ export default async function BuildingCatalog({ searchParams }) {
                       <div className="flex items-center justify-between border-t border-[#E1E5E1] pt-3.5">
                         <Link
                           href={`/jadwal?gedung=${encodeURIComponent(building.id)}&purpose=${filters.purpose}`}
-                          className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[#3B4042] hover:text-[#17191B]"
+                          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-[#3B4042] hover:text-[#17191B]"
                         >
                           <Calendar size={14} aria-hidden="true" />
                           <span>Cek Jadwal WIB</span>
@@ -465,7 +465,7 @@ export default async function BuildingCatalog({ searchParams }) {
 
                         <Link
                           href={`/gedung/${building.slug}?purpose=${filters.purpose}`}
-                          className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-[#17191B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#245C4D]"
+                          className="inline-flex min-h-11 items-center gap-1.5 rounded-full bg-[#17191B] px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-[#245C4D]"
                         >
                           <span>{filters.purpose === 'rental' ? 'Detail & Tarif' : 'Detail Gedung'}</span>
                           <ArrowUpRight size={14} aria-hidden="true" />

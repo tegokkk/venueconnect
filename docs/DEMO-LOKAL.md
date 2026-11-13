@@ -11,7 +11,9 @@
 
 ## Akun development
 
-Autentikasi belum menjadi login produksi. Frontend mengirim `x-user-id` berdasarkan `NEXT_PUBLIC_DEV_USER_ID`; gunakan hanya dengan backend lokal development.
+Gunakan kredensial demo secara manual pada layanan lokal. Panel isi otomatis sudah dipisahkan dari halaman masuk. Skrip fixture akun membatasi seed ke database lokal nonproduksi. Kalender demo tersedia melalui `/jadwal/demo` saat development.
+
+Masuk melalui halaman `/masuk` pada server lokal menggunakan akun fixture development.
 
 | Aktor UML Proposal | Nama Akun | Email | Kata Sandi | Hak Akses Utama |
 | --- | --- | --- | --- | --- |
@@ -22,7 +24,7 @@ Autentikasi belum menjadi login produksi. Frontend mengirim `x-user-id` berdasar
 | **4. BLU (Badan Layanan Umum)** | `BLU (Badan Layanan Umum)` | `blu@polinela.ac.id` | `BluPolinela2026!` | Login, Kelola data gedung & tarif layanan BLU, Verifikasi pembayaran sewa BLU |
 | **5. Penjaga Gedung** | `Penjaga Gedung` | `penjaga@polinela.ac.id` | `PenjagaPolinela2026!` | Login, Lihat jadwal & riwayat penggunaan gedung, Koordinasi serah-terima kunci |
 
-Untuk berpindah peran UI, ubah `NEXT_PUBLIC_DEV_USER_ID` di `frontend/.env`, lalu restart `npm run dev` pada folder `frontend`. Backend tetap berjalan pada port 3001. Kembalikan UUID mahasiswa setelah demo pemohon.
+Untuk berpindah peran UI, keluar dari sesi aktif dan masuk dengan akun demo yang sesuai.
 
 ## Skenario siap ditampilkan
 
@@ -37,9 +39,9 @@ Keduanya memakai Gedung CB dan masing-masing memiliki satu lampiran PDF sintetis
 
 Urutan demo yang disarankan:
 
-1. Dengan UUID mahasiswa yang sudah disetel, buka `/akun/pengajuan` dan tampilkan kedua pengajuan.
-2. Ubah UUID ke admin, restart frontend, lalu buka `/admin`. Pengajuan berstatus `SUBMITTED` sudah muncul di antrean dan dapat dilanjutkan untuk review langsung.
+1. Masuk sebagai mahasiswa, buka `/akun/pengajuan` dan tampilkan kedua pengajuan.
+2. Keluar dan masuk sebagai admin, lalu buka `/admin`. Pengajuan berstatus `SUBMITTED` sudah muncul di antrean dan dapat dilanjutkan untuk review langsung.
 3. Jika ingin memeragakan hasil akhir, gunakan pengajuan pertama yang sudah `CONFIRMED` sebagai contoh selesai.
-4. Jelaskan bahwa contoh ini menggunakan identitas development dan tidak membuktikan kesiapan autentikasi produksi atau UAT.
+4. Jelaskan bahwa contoh ini menggunakan akun fixture lokal dan tidak membuktikan kesiapan lingkungan produksi atau UAT.
 
 Jangan gunakan data pribadi atau mengunggah dokumen resmi untuk sesi demo lokal ini.

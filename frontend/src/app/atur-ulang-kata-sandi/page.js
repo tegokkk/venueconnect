@@ -3,13 +3,14 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
-import { AlertCircle, CheckCircle2, ArrowLeft } from 'lucide-react';
+import { AlertCircle, CheckCircle2, ArrowLeft, Eye, EyeOff } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 
 export default function ResetPasswordPage() {
   const searchParams = useSearchParams();
   const token = searchParams.get('token');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState('');
   const [done, setDone] = useState(false);
@@ -19,14 +20,16 @@ export default function ResetPasswordPage() {
     if (!token || pending) return;
     setPending(true);
     setError('');
-    const result = await authClient.resetPassword({ token, newPassword: password });
-    if (result.error) {
-      setError('Tautan tidak berlaku atau kata sandi belum dapat diubah. Silakan minta tautan baru.');
-    } else {
+    try {
+      const result = await authClient.resetPassword({ token, newPassword: password });
+      if (result.error) throw result.error;
       setDone(true);
       setPassword('');
+    } catch {
+      setError('Tautan tidak berlaku atau kata sandi belum dapat diubah. Silakan minta tautan baru.');
+    } finally {
+      setPending(false);
     }
-    setPending(false);
   }
 
   return (
@@ -80,17 +83,29 @@ export default function ResetPasswordPage() {
                 <label htmlFor="new-password" className="block text-sm font-semibold text-[#17191B]">
                   Kata sandi baru
                 </label>
-                <input
-                  id="new-password"
-                  type="password"
-                  autoComplete="new-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  required
-                  minLength={12}
-                  aria-describedby="new-password-help"
-                  className="mt-1.5 min-h-11 w-full rounded-[12px] border border-[#E1E5E1] bg-white px-4 py-2.5 text-sm text-[#17191B]"
-                />
+                <div className="relative mt-1.5">
+                  <input
+                    id="new-password"
+                    type={showPassword ? 'text' : 'password'}
+                    autoComplete="new-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    required
+                    minLength={12}
+                    aria-describedby="new-password-help"
+                    className="min-h-11 w-full rounded-[12px] border border-[#E1E5E1] bg-white py-2.5 pl-4 pr-11 text-sm text-[#17191B]"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    aria-pressed={showPassword}
+                    title={showPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi'}
+                    className="absolute inset-y-0 right-1 my-1 inline-flex w-9 items-center justify-center rounded-[10px] text-[#626A6C] transition-colors hover:bg-[#F4F5F2] hover:text-[#17191B] focus-visible:outline-2 focus-visible:outline-[#245C4D]"
+                  >
+                    {showPassword ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+                  </button>
+                </div>
                 <p id="new-password-help" className="mt-1.5 text-xs text-[#626A6C]">
                   Minimal 12 karakter.
                 </p>

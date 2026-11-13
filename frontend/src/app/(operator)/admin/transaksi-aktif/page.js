@@ -3,12 +3,10 @@
 import Link from 'next/link';
 import useSWR from 'swr';
 import {
-  Activity,
   KeyRound,
   AlertTriangle,
   Clock,
   CheckCircle2,
-  ArrowUpRight,
   CalendarDays
 } from 'lucide-react';
 
@@ -18,7 +16,7 @@ import { getAdminBookingSummary } from '@/lib/api-client';
 const ACTIVE_QUICK_TABS = [
   {
     id: 'ALL_ACTIVE',
-    label: 'Semua Transaksi Aktif',
+    label: 'Semua Aktif',
     status: '',
     statusGroup: 'ACTIVE',
     handoverFilter: '',
@@ -26,7 +24,7 @@ const ACTIVE_QUICK_TABS = [
   },
   {
     id: 'CONFIRMED_ONLY',
-    label: 'Terkonfirmasi (Siap Pakai)',
+    label: 'Terkonfirmasi',
     status: 'CONFIRMED',
     statusGroup: 'ACTIVE',
     handoverFilter: '',
@@ -34,7 +32,7 @@ const ACTIVE_QUICK_TABS = [
   },
   {
     id: 'IN_USE',
-    label: 'Sedang Digunakan (Kunci Dibawa)',
+    label: 'Sedang Digunakan',
     status: 'CONFIRMED',
     statusGroup: 'ACTIVE',
     handoverFilter: 'IN_USE',
@@ -42,7 +40,7 @@ const ACTIVE_QUICK_TABS = [
   },
   {
     id: 'OVERDUE',
-    label: 'Melewati Jadwal / Terlambat',
+    label: 'Terlambat',
     status: 'CONFIRMED',
     statusGroup: 'ACTIVE',
     handoverFilter: 'OVERDUE',
@@ -50,7 +48,7 @@ const ACTIVE_QUICK_TABS = [
   },
   {
     id: 'RETURNED_READY',
-    label: 'Kunci Kembali (Siap Ditutup)',
+    label: 'Kunci Kembali',
     status: 'CONFIRMED',
     statusGroup: 'ACTIVE',
     handoverFilter: 'RETURNED',
@@ -58,7 +56,7 @@ const ACTIVE_QUICK_TABS = [
   },
   {
     id: 'AWAITING_PAYMENT',
-    label: 'Menunggu Pembayaran Sewa',
+    label: 'Tunggu Bayar',
     status: 'AWAITING_PAYMENT',
     statusGroup: 'ACTIVE',
     handoverFilter: '',
@@ -74,94 +72,80 @@ export default function AdminTransaksiAktifPage() {
   const summary = summaryPayload?.data || {};
 
   return (
-    <div className="space-y-5">
-      {/* Header & Live Metrics */}
-      <section className="rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-md bg-[#E8F2EE] px-2 py-0.5 text-[11px] font-bold text-[#173B32]">
-                <Activity size={12} />
-                <span>Pemantauan Pelaksanaan</span>
-              </span>
-            </div>
-            <h1 className="mt-1.5 text-lg font-bold text-[#17191B] sm:text-xl">
-              Transaksi Peminjaman &amp; Penyewaan Aktif
-            </h1>
-            <p className="mt-0.5 text-xs text-[#626A6C]">
-              Pantau jadwal yang sedang berjalan, status penyerahan kunci, keterlambatan pengembalian, serta penyelesaian penggunaan gedung.
-            </p>
+    <div className="space-y-4">
+      {/* Compact 4-Metric Summary Strip */}
+      <section className="rounded-2xl border border-[#D9DFD9] bg-white p-3.5 shadow-xs sm:px-5 sm:py-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E8ECE8] pb-2.5">
+          <div className="flex items-center gap-2">
+            <h1 className="text-base font-bold text-[#17191B]">Transaksi Aktif</h1>
+            <span className="inline-flex h-5 items-center rounded-md border border-[#D9DFD9] bg-[#F4F5F2] px-2 text-[11px] font-bold text-[#17191B]">
+              {summary.activeTransactionsCount ?? 0} aktif
+            </span>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             <Link
               href="/admin/handover"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-[#17191B] px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#245C4D]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#17191B] px-3 text-xs font-semibold text-white hover:bg-[#245C4D]"
             >
-              <KeyRound size={14} />
-              <span>Catat Serah-Terima / Pengembalian</span>
-              <ArrowUpRight size={13} />
+              <KeyRound size={12} />
+              <span>Serah Kunci</span>
             </Link>
             <Link
               href="/admin/jadwal"
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D9DFD9] bg-white px-3.5 py-2 text-xs font-semibold text-[#17191B] hover:bg-[#F4F5F2]"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[#D9DFD9] bg-white px-3 text-xs font-semibold text-[#17191B] hover:bg-[#F4F5F2]"
             >
-              <CalendarDays size={14} className="text-[#245C4D]" />
-              <span>Buka Kalender Jadwal</span>
+              <CalendarDays size={12} className="text-[#245C4D]" />
+              <span>Kalender</span>
             </Link>
           </div>
         </div>
 
-        <div className="mt-4 grid gap-3 sm:grid-cols-4">
-          <div className="rounded-xl border border-[#B9DEC9] bg-[#E8F6EE]/65 p-3">
-            <div className="flex items-center justify-between text-xs font-bold text-[#166534]">
-              <span>Total Transaksi Aktif</span>
-              <CheckCircle2 size={14} />
+        <div className="mt-2.5 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          <div className="rounded-xl border border-[#B9DEC9] bg-[#E8F6EE]/65 px-3 py-2">
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#166534]">
+              <span>Terkonfirmasi</span>
+              <CheckCircle2 size={12} />
             </div>
-            <p className="mt-1.5 text-xl font-extrabold text-[#17191B]">
+            <p className="mt-1 text-xl font-extrabold text-[#17191B] tabular-nums">
               {summary.activeTransactionsCount ?? 0}
             </p>
-            <p className="text-[11px] text-[#505759]">Terkonfirmasi &amp; menunggu bayar</p>
           </div>
 
-          <div className="rounded-xl border border-[#D9DFD9] bg-[#F8F9F7] p-3">
-            <div className="flex items-center justify-between text-xs font-bold text-[#17191B]">
-              <span>Penyerahan Hari Ini</span>
-              <KeyRound size={14} className="text-[#245C4D]" />
+          <div className="rounded-xl border border-[#D9DFD9] bg-[#FCFDFC] px-3 py-2">
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#17191B]">
+              <span>Serah Kunci Hari Ini</span>
+              <KeyRound size={12} className="text-[#245C4D]" />
             </div>
-            <p className="mt-1.5 text-xl font-extrabold text-[#17191B]">
+            <p className="mt-1 text-xl font-extrabold text-[#17191B] tabular-nums">
               {summary.handoverTodayCount ?? 0}
             </p>
-            <p className="text-[11px] text-[#505759]">Jadwal hari ini belum serah kunci</p>
           </div>
 
-          <div className="rounded-xl border border-[#E9D7A7] bg-[#FBF4E2]/70 p-3">
-            <div className="flex items-center justify-between text-xs font-bold text-[#854D0E]">
+          <div className="rounded-xl border border-[#E9D7A7] bg-[#FBF4E2]/70 px-3 py-2">
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#854D0E]">
               <span>Sedang Digunakan</span>
-              <Clock size={14} />
+              <Clock size={12} />
             </div>
-            <p className="mt-1.5 text-xl font-extrabold text-[#17191B]">
+            <p className="mt-1 text-xl font-extrabold text-[#17191B] tabular-nums">
               {summary.inUseCount ?? 0}
             </p>
-            <p className="text-[11px] text-[#505759]">Kunci sedang dibawa pemohon</p>
           </div>
 
-          <div className="rounded-xl border border-[#F2C9C4] bg-[#FDECEB]/75 p-3">
-            <div className="flex items-center justify-between text-xs font-bold text-[#B42318]">
-              <span>Melewati Jadwal Selesai</span>
-              <AlertTriangle size={14} />
+          <div className="rounded-xl border border-[#F2C9C4] bg-[#FDECEB]/75 px-3 py-2">
+            <div className="flex items-center justify-between text-[11px] font-bold text-[#B42318]">
+              <span>Melewati Jadwal</span>
+              <AlertTriangle size={12} />
             </div>
-            <p className="mt-1.5 text-xl font-extrabold text-[#17191B]">
+            <p className="mt-1 text-xl font-extrabold text-[#17191B] tabular-nums">
               {summary.overdueReturnCount ?? 0}
             </p>
-            <p className="text-[11px] text-[#505759]">Perlu segera dikembalikan / ditutup</p>
           </div>
         </div>
       </section>
 
       <AdminBookingsManager
-        title="Daftar Peminjaman & Penyewaan Aktif"
-        subtitle="Diurutkan dari jadwal terdekat agar petugas mudah memantau kegiatan hari ini dan mendeteksi keterlambatan."
+        title="Daftar Transaksi Aktif"
         defaultStatusGroup="ACTIVE"
         statusOptions={['CONFIRMED', 'AWAITING_PAYMENT']}
         showPaymentColumn={true}
@@ -172,4 +156,3 @@ export default function AdminTransaksiAktifPage() {
     </div>
   );
 }
-

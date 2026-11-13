@@ -11,6 +11,7 @@ export default function ConfirmDialog({
   cancelLabel = 'Batal',
   variant = 'destructive',
   busy = false,
+  confirmDisabled = false,
   onConfirm,
   onCancel,
   children
@@ -90,7 +91,7 @@ export default function ConfirmDialog({
         aria-modal="true"
         aria-labelledby={titleId}
         aria-describedby={description ? descriptionId : undefined}
-        className="w-full max-w-md rounded-[22px] border border-[#E1E5E1] bg-white p-6 shadow-xl animate-scale-in"
+        className="w-full max-w-md max-h-[calc(100vh-2rem)] overflow-y-auto rounded-[22px] border border-[#E1E5E1] bg-white p-5 sm:p-6 shadow-xl animate-scale-in"
       >
         <div className="flex items-start gap-3.5">
           <div
@@ -104,11 +105,11 @@ export default function ConfirmDialog({
             {isDestructive ? <AlertTriangle size={20} /> : <Info size={20} />}
           </div>
           <div className="min-w-0 flex-1">
-            <h2 id={titleId} className="text-lg font-bold text-[#17191B]">
+            <h2 id={titleId} className="text-base sm:text-lg font-bold text-[#17191B]">
               {title}
             </h2>
             {description ? (
-              <p id={descriptionId} className="mt-1.5 text-sm leading-relaxed text-[#626A6C]">
+              <p id={descriptionId} className="mt-1.5 text-xs sm:text-sm leading-relaxed text-[#626A6C]">
                 {description}
               </p>
             ) : null}
@@ -117,21 +118,22 @@ export default function ConfirmDialog({
 
         {children ? <div className="mt-4">{children}</div> : null}
 
-        <div className="mt-6 flex flex-wrap items-center justify-end gap-3 border-t border-[#E1E5E1] pt-4">
+        <div className="mt-5 sm:mt-6 flex flex-col-reverse sm:flex-row sm:items-center sm:justify-end gap-2.5 sm:gap-3 border-t border-[#E1E5E1] pt-4">
           <button
             ref={cancelBtnRef}
             type="button"
             disabled={busy}
             onClick={onCancel}
-            className="inline-flex min-h-11 items-center justify-center rounded-full border border-[#E1E5E1] bg-white px-5 py-2.5 text-sm font-semibold text-[#17191B] hover:bg-[#F4F5F2] disabled:opacity-60"
+            className="inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-full border border-[#E1E5E1] bg-white px-5 py-2.5 text-sm font-semibold text-[#17191B] hover:bg-[#F4F5F2] disabled:opacity-60"
           >
             {cancelLabel}
           </button>
           <button
             type="button"
-            disabled={busy}
+            disabled={busy || confirmDisabled}
             onClick={onConfirm}
-            className={`inline-flex min-h-11 items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${
+            aria-disabled={confirmDisabled || busy}
+            className={`inline-flex min-h-11 w-full sm:w-auto items-center justify-center rounded-full px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60 ${
               isDestructive
                 ? 'bg-[#991B1B] hover:bg-[#7F1D1D]'
                 : 'bg-[#17191B] hover:bg-[#2F3336]'

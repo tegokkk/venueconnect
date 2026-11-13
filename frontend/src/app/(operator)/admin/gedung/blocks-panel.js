@@ -6,7 +6,8 @@ import {
   createBuildingBlock,
   deleteBuildingBlock,
   getAdminBuildings,
-  getBuildingBlocks
+  getBuildingBlocks,
+  getCurrentUser
 } from '@/lib/api-client';
 import { formatDateTime, localDateTimeToIso } from '@/lib/formatters';
 import ConfirmDialog from '@/components/ui/confirm-dialog';
@@ -31,6 +32,12 @@ export default function BlocksPanel() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [pendingDeleteBlock, setPendingDeleteBlock] = useState(null);
+  const [canManage, setCanManage] = useState(false);
+  useEffect(() => {
+    let active = true;
+    getCurrentUser().then((result) => { if (active) setCanManage(Boolean(result.data?.roles?.includes('ADMIN'))); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   const loadBlocks = useCallback(async (slug, nextPage = 1) => {
     if (!slug) return;
@@ -143,7 +150,7 @@ export default function BlocksPanel() {
         </select>
       </label>
 
-      <form onSubmit={submit} className="grid gap-4 rounded-[20px] border border-[#E1E5E1] bg-white p-5 sm:grid-cols-2">
+      {canManage && <form onSubmit={submit} className="grid gap-4 rounded-[20px] border border-[#E1E5E1] bg-white p-5 sm:grid-cols-2">
         <h3 className="font-serif font-bold text-[#17191B] sm:col-span-2">Tambah Blokir Jadwal</h3>
         <label className="text-xs font-semibold uppercase tracking-wider text-[#626A6C]">Mulai (zona waktu WIB)
           <input type="datetime-local" value={form.startsAt} onChange={(event) => setForm((current) => ({ ...current, startsAt: event.target.value }))} required className="mt-1.5 block min-h-11 w-full rounded-[14px] border border-[#E1E5E1] bg-[#F4F5F2]/40 px-3.5 py-2 text-sm text-[#17191B] focus:border-[#17191B] focus:bg-white focus:outline-hidden" />
@@ -158,7 +165,7 @@ export default function BlocksPanel() {
         <div className="pt-2 sm:col-span-2">
           <Button disabled={saving || !selectedSlug} className="rounded-full">{saving ? 'Menyimpan…' : 'Blokir Jadwal'}</Button>
         </div>
-      </form>
+      </form>}
 
       <div className="space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -169,7 +176,7 @@ export default function BlocksPanel() {
           <ul className="divide-y divide-[#E1E5E1] rounded-[20px] border border-[#E1E5E1] bg-white">
             {blocks.map((block) => <li key={block.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
               <div><p className="font-semibold text-sm text-[#17191B]">{block.reason}</p><p className="mt-0.5 text-xs text-[#626A6C]">{formatDateTime(block.startsAt)} – {formatDateTime(block.endsAt)} (WIB)</p></div>
-              <Button type="button" size="sm" variant="ghost" onClick={() => setPendingDeleteBlock(block)} disabled={saving} className="rounded-full text-xs text-rose-700 hover:bg-rose-50">Hapus blokir</Button>
+              {canManage && <Button type="button" size="sm" variant="ghost" onClick={() => setPendingDeleteBlock(block)} disabled={saving} className="rounded-full text-xs text-rose-700 hover:bg-rose-50">Hapus blokir</Button>}
             </li>)}
           </ul>
         )}

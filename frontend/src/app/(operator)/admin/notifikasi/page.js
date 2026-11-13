@@ -1,6 +1,9 @@
 'use client';
 
 import Link from 'next/link';
+import useSWR from 'swr';
+import { useDashboardSession } from '@/hooks/use-dashboard-session';
+import { canAccessOperatorPath } from '@/lib/auth-navigation.mjs';
 import { useEffect, useState } from 'react';
 import {
   Bell,
@@ -11,10 +14,13 @@ import {
   AlertCircle,
   ExternalLink
 } from 'lucide-react';
-import { getNotifications, markNotificationRead } from '@/lib/api-client';
+import { getCurrentUser, getNotifications, markNotificationRead } from '@/lib/api-client';
 import { formatBookingDate } from '@/lib/booking-display';
 
 export default function AdminNotificationsPage() {
+  const { scope } = useDashboardSession();
+  const { data: operatorProfile } = useSWR(scope ? ['me-profile-session', scope] : null, getCurrentUser);
+  const canVerify = canAccessOperatorPath('/admin/pembayaran', operatorProfile?.data?.roles);
   const [page, setPage] = useState(1);
   const [reloadKey, setReloadKey] = useState(0);
   const [items, setItems] = useState([]);
@@ -200,8 +206,11 @@ export default function AdminNotificationsPage() {
                 targetHref = `/admin/pengajuan/${notification.resourceId}`;
                 targetLabel = 'Periksa Pengajuan';
               } else if (notification.resourceType === 'Payment') {
-                targetHref = '/admin/pembayaran';
+                targetHref = canVerify ? '/admin/pembayaran' : null;
                 targetLabel = 'Buka Antrean Pembayaran';
+              } else if (notification.resourceType === 'IdentityVerification') {
+                targetHref = operatorProfile?.data?.roles?.includes('ADMIN') ? '/admin/penugasan' : null;
+                targetLabel = 'Periksa Identitas Sivitas';
               }
 
               return (

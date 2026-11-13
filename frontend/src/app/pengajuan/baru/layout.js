@@ -4,6 +4,6 @@ export const metadata = {
 };
 
 export default function PengajuanBaruLayout({ children }) {
-  return children;
+  return <div className="w-full">{children}</div>;
 }
 

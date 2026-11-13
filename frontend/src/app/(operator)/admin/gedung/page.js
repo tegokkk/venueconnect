@@ -244,45 +244,44 @@ export default function ManageBuildingsPage() {
 
   // UI-03 & UI-07: KONDISI 3 - TERAUTORISASI (TAMPILAN LENGKAP DENGAN TAB KERJA OPERATOR)
   return (
-    <div className="mx-auto max-w-6xl space-y-6">
+    <div className="space-y-5">
       {/* Header Halaman */}
-      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-3 rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:flex-row sm:items-center sm:justify-between sm:p-5">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-wider text-[#245C4D]">Ruang Kerja Pengelola</p>
-          <h1 className="font-serif text-2xl font-bold tracking-tight text-[#17191B] sm:text-3xl">Kelola Fasilitas & Operasional</h1>
-          <p className="mt-1 text-sm text-[#626A6C]">
-            Pusat administrasi data gedung, ketersediaan fasilitas, tarif sewa, serta pencatatan pemakaian.
+          <h1 className="text-base font-bold text-[#17191B] sm:text-lg">Data Gedung, Fasilitas, &amp; Tarif</h1>
+          <p className="mt-0.5 text-xs text-[#626A6C]">
+            Kelola master gedung, inventaris fasilitas, tarif sewa BLU, dan pemblokiran jadwal.
           </p>
         </div>
         <div className="flex items-center gap-2">
-          <Button
-            variant="outline"
+          <button
+            type="button"
             onClick={loadBuildings}
             disabled={loading}
-            className="rounded-full gap-1.5"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#D9DFD9] bg-white px-3 text-xs font-semibold text-[#17191B] hover:bg-[#F4F5F2] disabled:opacity-50"
             aria-label="Segarkan seluruh data"
           >
-            <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
+            <RefreshCw size={13} className={loading ? 'animate-spin' : ''} />
             <span>Segarkan</span>
-          </Button>
+          </button>
         </div>
       </header>
 
       {/* Pesan status */}
       {errorMessage && (
-        <div role="alert" className="rounded-[18px] border border-[#FECACA] bg-[#FEE2E2] p-4 text-sm text-[#991B1B]">
+        <div role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEE2E2] p-3.5 text-xs font-semibold text-[#991B1B]">
           {errorMessage}
         </div>
       )}
       {notice && (
-        <div role="status" className="rounded-[18px] border border-[#A7F3D0] bg-[#DCFCE7] p-4 text-sm text-[#166534]">
+        <div role="status" className="rounded-xl border border-[#A7F3D0] bg-[#DCFCE7] p-3.5 text-xs font-semibold text-[#166534]">
           {notice}
         </div>
       )}
 
       {/* UI-07: Tab Navigasi Pekerjaan Operator */}
-      <nav aria-label="Menu Pekerjaan Operator" className="overflow-x-auto pb-1">
-        <div className="flex gap-2 border-b border-[#E1E5E1] pb-3">
+      <nav aria-label="Menu Pekerjaan Operator" className="overflow-x-auto">
+        <div className="inline-flex flex-wrap gap-1 rounded-xl border border-[#D9DFD9] bg-white p-1">
           {OPERATOR_TABS.map((tab) => {
             const Icon = tab.icon;
             const isActive = activeTab === tab.id;
@@ -291,13 +290,13 @@ export default function ManageBuildingsPage() {
                 key={tab.id}
                 type="button"
                 onClick={() => setActiveTab(tab.id)}
-                className={`inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-4 py-2.5 text-xs font-semibold transition ${
+                className={`inline-flex h-8 shrink-0 items-center gap-1.5 rounded-lg px-3 text-xs font-semibold transition-colors ${
                   isActive
-                    ? 'bg-[#17191B] text-white shadow-xs'
-                    : 'border border-[#E1E5E1] bg-white text-[#3B4042] hover:bg-[#F4F5F2]'
+                    ? 'bg-[#17191B] text-white'
+                    : 'text-[#505759] hover:bg-[#F4F5F2] hover:text-[#17191B]'
                 }`}
               >
-                <Icon size={15} aria-hidden="true" />
+                <Icon size={14} aria-hidden="true" />
                 <span>{tab.label}</span>
               </button>
             );

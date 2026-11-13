@@ -4,6 +4,7 @@ import { createStorageProvider } from '@/server/storage/storage-provider';
 import { lockBookingForUpdate } from '@/server/db/locks';
 import { recordAuditEvent } from './audit.service';
 import { validateStudentPdf, validatePdfContent } from '@/server/validations/student-document.validation';
+import { getOperatorAccessContext } from '@/server/auth/operator-access';
 
 function toDocumentDto(document) {
   return {
@@ -73,9 +74,13 @@ export class BookingDocumentService {
   async readDocument(bookingId, documentId, actor) {
     const document = await prisma.bookingDocument.findFirst({
       where: { id: documentId, bookingId },
-      select: { storageKey: true, booking: { select: { requesterId: true } } }
+      select: { storageKey: true, booking: { select: { requesterId: true, buildingId: true, status: true } } }
     });
-    const canOperatorRead = actor.roles.includes('ADMIN') || actor.roles.includes('APPROVER');
+    let canOperatorRead = actor.roles.includes('ADMIN');
+    if (document && !canOperatorRead && actor.roles.includes('APPROVER')) {
+      const context = await getOperatorAccessContext(prisma, actor);
+      canOperatorRead = document.booking.status !== 'DRAFT' && context.approverBuildingIds.includes(document.booking.buildingId);
+    }
     if (!document || (document.booking.requesterId !== actor.id && !canOperatorRead)) {
       throw new NotFoundError('Document not found');
     }

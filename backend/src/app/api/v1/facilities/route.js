@@ -19,7 +19,7 @@ export async function GET(request) {
 
 export async function POST(request) {
   try {
-    const session = await resolveSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN', 'PAYMENT_VERIFIER']);
     const parsed = createFacilitySchema.safeParse(await readJsonBody(request));
     if (!parsed.success) {
       throw new ValidationError('Invalid facility data', parsed.error.format());

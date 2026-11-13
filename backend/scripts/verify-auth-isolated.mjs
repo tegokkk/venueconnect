@@ -3,10 +3,15 @@ import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
 import { Client } from 'pg';
 import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm, readdir } from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
 
 if (!process.env.DATABASE_URL) process.loadEnvFile('.env');
 if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required');
 const root = fileURLToPath(new URL('..', import.meta.url));
+const storageDirectory = await mkdtemp(path.join(os.tmpdir(), 'venueconnect-registration-'));
 const schema = `codex_verify_${randomBytes(6).toString('hex')}`;
 const dbUrl = new URL(process.env.DATABASE_URL);
 const testUrl = new URL(dbUrl);
@@ -100,7 +105,7 @@ try {
       BETTER_AUTH_SECRET: randomBytes(32).toString('hex'),
       SMTP_HOST: '127.0.0.1', SMTP_PORT: String(smtp.address().port),
       SMTP_USER: 'test', SMTP_PASSWORD: 'test', SMTP_FROM: 'test@example.org',
-      STORAGE_PROVIDER: 's3'
+      STORAGE_PROVIDER: 'local', STORAGE_LOCAL_PATH: storageDirectory
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
@@ -127,11 +132,32 @@ try {
   const email = `isolated-${randomBytes(4).toString('hex')}@example.org`;
   const password = `TestPass-${randomBytes(12).toString('hex')}!`;
   const json = (body) => ({ method: 'POST', headers: { 'Content-Type': 'application/json', Origin: base }, body: JSON.stringify(body) });
-  async function signupAndVerify(address, secret) {
+  const registration = await assertStatus(await fetch(`${base}/daftar`), 200, 'registration form');
+  const registrationHtml = await registration.text();
+  if (!/<input[^>]+id="auth-email"[^>]+required/.test(registrationHtml)
+    || !/<input[^>]+id="auth-phone"[^>]+required/.test(registrationHtml)
+    || !/<input[^>]+id="auth-identity"[^>]+required/.test(registrationHtml)) {
+    throw new Error('Registration must render required email, WhatsApp, and identity inputs');
+  }
+  function signupBody(address, secret, { phone = '081234567890', category = 'UMUM', file = new File(['%PDF-1.4\nRegistration fixture\n%%EOF'], 'identity.pdf', { type: 'application/pdf' }) } = {}) {
+    const body = new FormData();
+    for (const [key, value] of Object.entries({ name: 'Isolated Test', email: address, password: secret, phone, category })) {
+      if (value !== null) body.append(key, value);
+    }
+    if (file !== null) body.append('file', file);
+    return { method: 'POST', headers: { Origin: base }, body };
+  }
+  async function signupAndVerify(address, secret, category = 'UMUM') {
     const expectedEmails = emails.length + 1;
-    await assertStatus(await fetch(`${base}/api/auth/sign-up/email`, {
-      ...json({ name: 'Isolated Test', email: address, password: secret }), signal: AbortSignal.timeout(90_000)
-    }), 200, 'signup');
+    const registration = await assertStatus(await fetch(`${base}/api/v1/registrations`, {
+      ...signupBody(address, secret, { category }), signal: AbortSignal.timeout(90_000)
+    }), 201, 'signup with identity');
+    assert.equal((await registration.json()).data.verificationEmailSent, true, 'verification email was sent');
+    const stored = (await db.query(`SELECT u."id", u."emailVerified", u."userType", i."requestedCategory", i."status" FROM "${schema}"."User" u JOIN "${schema}"."IdentityVerification" i ON i."userId" = u."id" WHERE u."email" = $1`, [address])).rows[0];
+    assert.equal(stored.emailVerified, false);
+    assert.equal(stored.userType, 'EXTERNAL', 'requested internal category grants no access before review');
+    assert.equal(stored.requestedCategory, category);
+    assert.equal(stored.status, 'PENDING');
     await waitFor(() => emails.length >= expectedEmails);
     const message = emails.at(-1).replace(/=\r?\n/g, '').replace(/=3D/gi, '=');
     const verifyUrl = message.match(/https?:\/\/[^\s<>]+verify-email[^\s<>]+/)?.[0];
@@ -145,24 +171,56 @@ try {
     if (!result) throw new Error('Session cookie missing');
     return result;
   }
+  await assertStatus(await fetch(`${base}/api/auth/sign-up/email`, json({ name: 'Bypass', email, password, phone: '081234567890' })), 400, 'legacy signup cannot bypass identity');
+  for (const phone of [null, '', 'invalid', '123']) {
+    await assertStatus(await fetch(`${base}/api/v1/registrations`, signupBody(email, password, { phone })), 400, 'signup requires valid WhatsApp');
+  }
+  await assertStatus(await fetch(`${base}/api/v1/registrations`, signupBody(email, password, { file: null })), 400, 'signup requires identity');
+  await assertStatus(await fetch(`${base}/api/v1/registrations`, signupBody(email, password, { file: new File(['forged PDF'], 'fake.pdf', { type: 'application/pdf' }) })), 400, 'signup rejects forged identity');
+  assert.equal((await db.query(`SELECT count(*)::int AS count FROM "${schema}"."User"`)).rows[0].count, 0, 'invalid submissions create no partial accounts');
+  assert.equal((await readdir(storageDirectory)).length, 0, 'invalid submissions store no documents');
   await signupAndVerify(email, password);
   const cookie = await login(email, password);
   const me = await assertStatus(await fetch(`${base}/api/v1/me`, { headers: { Cookie: cookie } }), 200, 'session');
   const profile = (await me.json()).data;
+  const identityResponse = await assertStatus(await fetch(`${base}/api/v1/me/identity`, { headers: { Cookie: cookie } }), 200, 'registration identity is visible in profile');
+  const identity = (await identityResponse.json()).data;
+  assert.equal(identity.requestedCategory, 'UMUM');
+  assert.equal(identity.storageKey, undefined);
+  await assertStatus(await fetch(`${base}/api/v1/identity-verifications/${identity.id}/document`), 401, 'guest cannot download identity');
+  await assertStatus(await fetch(`${base}/api/v1/identity-verifications/${identity.id}/document`, { headers: { Cookie: cookie } }), 200, 'owner can download identity');
+  const duplicate = await assertStatus(await fetch(`${base}/api/v1/registrations`, signupBody(email, password)), 201, 'duplicate signup has generic response');
+  assert.equal((await duplicate.json()).data.submitted, true);
+  assert.equal((await readdir(storageDirectory)).length, 1, 'duplicate signup does not store another document');
+  if (profile.phone !== '+6281234567890') throw new Error('Signup WhatsApp was not normalized and persisted');
+  await assertStatus(await fetch(`${base}/api/auth/update-user`, {
+    ...json({ phone: 'invalid' }), headers: { ...json({}).headers, Cookie: cookie }
+  }), 400, 'profile rejects invalid WhatsApp');
+  await assertStatus(await fetch(`${base}/api/auth/update-user`, {
+    ...json({ phone: '081298765432' }), headers: { ...json({}).headers, Cookie: cookie }
+  }), 200, 'profile saves WhatsApp');
+  const updatedMe = await fetch(`${base}/api/v1/me`, { headers: { Cookie: cookie } });
+  if ((await updatedMe.json()).data.phone !== '+6281298765432') throw new Error('Profile WhatsApp update was not persisted');
   if (profile.email !== email || profile.userType !== 'EXTERNAL' || profile.accountCategory !== 'UMUM'
     || profile.roles?.length) throw new Error('Public signup privilege mismatch');
   await assertStatus(await fetch(`${base}/api/v1/admin/assignments`, { headers: { Cookie: cookie } }), 403, 'admin isolation');
   const adminEmail = `isolated-admin-${randomBytes(4).toString('hex')}@polinela.ac.id`;
   const adminPassword = `TestPass-${randomBytes(12).toString('hex')}!`;
-  await signupAndVerify(adminEmail, adminPassword);
+  await signupAndVerify(adminEmail, adminPassword, 'DOSEN_PEGAWAI');
   const provision = spawnSync(process.execPath, [fileURLToPath(new URL('./provision-household-admin.mjs', import.meta.url)), adminEmail], {
     cwd: root, env: { ...process.env, DATABASE_URL: testUrl.toString() }, encoding: 'utf8', timeout: 30_000
   });
   if (provision.status !== 0) throw new Error(`Admin provisioning failed: ${provision.stderr.slice(-500)}`);
   const adminCookie = await login(adminEmail, adminPassword);
+  await assertStatus(await fetch(`${base}/api/v1/admin/identity-verifications/${identity.id}`, {
+    ...json({ decision: 'APPROVED', note: 'Identity checked in isolated test', version: 1 }), headers: { ...json({}).headers, Cookie: adminCookie }
+  }), 200, 'admin approves public identity');
+  const publicAccount = (await db.query(`SELECT "userType", "accountCategory" FROM "${schema}"."User" WHERE "id" = $1`, [profile.id])).rows[0];
+  assert.equal(publicAccount.userType, 'EXTERNAL');
+  assert.equal(publicAccount.accountCategory, 'UMUM');
   const staffEmail = `isolated-staff-${randomBytes(4).toString('hex')}@polinela.ac.id`;
   const staffPassword = `TestPass-${randomBytes(12).toString('hex')}!`;
-  await signupAndVerify(staffEmail, staffPassword);
+  await signupAndVerify(staffEmail, staffPassword, 'MAHASISWA');
   await assertStatus(await fetch(`${base}/api/v1/admin/accounts?email=${encodeURIComponent(staffEmail)}`, {
     headers: { Cookie: adminCookie }
   }), 200, 'institutional lookup');
@@ -223,4 +281,6 @@ try {
   await new Promise((resolve) => smtp.close(resolve));
   if (/^codex_verify_[0-9a-f]{12}$/.test(schema)) await db.query(`DROP SCHEMA "${schema}" CASCADE`);
   await db.end();
+  assert.ok(path.resolve(storageDirectory).startsWith(path.join(path.resolve(os.tmpdir()), 'venueconnect-registration-')));
+  await rm(storageDirectory, { recursive: true, force: true });
 }

@@ -10,6 +10,7 @@ node_modules/
 
 # Next.js & Build Outputs
 .next/
+.next-release-check/
 out/
 build/
 dist/
@@ -26,6 +27,9 @@ __pycache__/
 # Storage & Temporary
 /backend/storage/private/
 tmp/
+backups/
+*.vcbk
+*.vcbk.sha256
 *.log
 npm-debug.log*
 yarn-debug.log*

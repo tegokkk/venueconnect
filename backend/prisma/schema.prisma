@@ -84,6 +84,12 @@ enum AudienceType {
   ALL
 }
 
+enum IdentityVerificationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
   id        String   @id @default(uuid()) @db.Uuid
   email     String   @unique
@@ -113,6 +119,37 @@ model User {
   authSessions          AuthSession[]
   authAccounts          AuthAccount[]
   buildingAssignments   BuildingAssignment[]
+  identityVerification  IdentityVerification? @relation("IdentityApplicant")
+  identityReviews       IdentityVerification[] @relation("IdentityReviewer")
+}
+
+model IdentityVerification {
+  id                String @id @default(uuid()) @db.Uuid
+  userId            String @unique @db.Uuid
+  requestedCategory ApplicantCategory
+  status            IdentityVerificationStatus @default(PENDING)
+  version           Int @default(1)
+  storageKey        String
+  fileName          String
+  mimeType          String
+  fileSize          Int
+  reviewNote        String?
+  reviewedById      String? @db.Uuid
+  reviewedAt        DateTime? @db.Timestamptz
+  createdAt         DateTime @default(now()) @db.Timestamptz
+  updatedAt         DateTime @updatedAt @db.Timestamptz
+  user              User @relation("IdentityApplicant", fields: [userId], references: [id], onDelete: Restrict)
+  reviewedBy        User? @relation("IdentityReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([status, updatedAt])
+}
+
+model JobState {
+  name            String @id
+  lastAttemptAt   DateTime @db.Timestamptz
+  lastSuccessAt   DateTime? @db.Timestamptz
+  lastFailureAt   DateTime? @db.Timestamptz
+  lastResult      Json?
 }
 
 model AuthSession {

@@ -3,6 +3,7 @@ import { toPaymentDto } from './payment.dto';
 export function toBookingDto(booking) {
   return {
     id: booking.id,
+    capabilities: booking.capabilities ?? undefined,
     publicReference: booking.publicReference,
     bookingType: booking.bookingType,
     applicantCategory: booking.applicantCategory,

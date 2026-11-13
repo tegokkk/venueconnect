@@ -7,12 +7,14 @@ import { readJsonBody } from '@/lib/api-request';
 import { toBuildingBlockDto } from '@/server/dto/building.dto';
 import { resolveSession } from '@/server/auth/session';
 import { parsePagination } from '@/server/validations/pagination.validation';
+import { getOperatorAccessContext } from '@/server/auth/operator-access';
 
 export async function GET(request, { params }) {
   try {
-    await resolveSession(request, ['ADMIN']);
+    const session = await resolveSession(request, ['ADMIN', 'APPROVER', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER']);
+    const context = await getOperatorAccessContext(prisma, session.user);
     const { slug } = await params;
-    const building = await prisma.building.findUnique({ where: { slug }, select: { id: true } });
+    const building = await prisma.building.findFirst({ where: { AND: [{ slug }, context.buildingScope] }, select: { id: true } });
     if (!building) throw new NotFoundError('Building not found');
 
     const { page, pageSize } = parsePagination(new URL(request.url).searchParams);

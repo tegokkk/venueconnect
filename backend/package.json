@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "next dev --port 3001",
     "build": "next build",
-    "start": "next start --port 3001",
+    "start": "node scripts/validate-production-env.mjs && next start --port 3001",
     "lint": "eslint",
     "test:unit": "node --test test/*.test.js",
     "test:integration": "node test/integration.dev.mjs",
@@ -22,6 +22,9 @@
     "test:auth-isolated": "node scripts/verify-auth-isolated.mjs",
     "test:booking-isolated": "tsx --tsconfig jsconfig.json scripts/verify-booking-consistency-isolated.mjs",
     "test:payment-isolated": "tsx --tsconfig jsconfig.json scripts/verify-payment-hold-isolated.mjs",
+    "test:identity-isolated": "tsx --tsconfig jsconfig.json scripts/verify-identity-isolated.mjs",
+    "test:roles-isolated": "tsx --tsconfig jsconfig.json scripts/audit-role-flows-isolated.mjs",
+    "test:production-smoke": "node scripts/verify-production-smoke.mjs",
     "db:seed": "prisma db seed",
     "admin:provision": "node scripts/provision-household-admin.mjs",
     "postinstall": "prisma generate"

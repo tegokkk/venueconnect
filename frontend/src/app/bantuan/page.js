@@ -8,6 +8,7 @@ import {
   Building2
 } from 'lucide-react';
 import AssistantPanel from './assistant-panel';
+import ServiceInformation from '@/components/service-information';
 
 export const metadata = {
   title: 'Pusat Bantuan & Panduan Layanan | VenueConnect Polinela',
@@ -132,6 +133,7 @@ export default function HelpPage() {
       </section>
 
       {/* Institutional Management Info Section */}
+      <ServiceInformation />
       <section aria-labelledby="contact-heading" className="rounded-[24px] border border-[#E1E5E1] bg-white p-6 sm:p-8">
         <h2 id="contact-heading" className="text-lg font-bold tracking-tight text-[#17191B]">
           Unit Pengelola Layanan Fisik

@@ -98,7 +98,10 @@ export default async function HomePage({ searchParams }) {
       {/* ═══════════════════════════════════════════════════
           HERO — Full-bleed editorial hero with floating search
           ═══════════════════════════════════════════════════ */}
-      <section aria-label="Pencarian utama fasilitas gedung" className="relative min-h-[85svh] sm:min-h-[88svh] flex flex-col">
+      <section
+        aria-label="Pencarian utama fasilitas gedung"
+        className="relative flex min-h-[calc(100svh-4rem)] max-h-[860px] flex-col justify-between pb-6 sm:pb-8 lg:pb-10"
+      >
         {/* Full-bleed background photograph */}
         <div className="absolute inset-0 z-0">
           <Image
@@ -116,31 +119,30 @@ export default async function HomePage({ searchParams }) {
             className="absolute inset-0"
             style={{
               background:
-                'linear-gradient(to bottom, rgba(23,25,27,0.72) 0%, rgba(23,25,27,0.38) 42%, rgba(23,25,27,0.55) 72%, rgba(23,25,27,0.88) 100%)'
+                'linear-gradient(to bottom, rgba(23,25,27,0.78) 0%, rgba(23,25,27,0.42) 38%, rgba(23,25,27,0.58) 68%, rgba(23,25,27,0.92) 100%)'
             }}
           />
         </div>
 
         {/* Content: headline + badge */}
-        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pt-24 pb-40 text-center sm:pt-28 sm:pb-52">
+        <div className="relative z-10 flex flex-1 flex-col items-center justify-center px-4 pt-10 pb-6 text-center sm:pt-14 sm:pb-8 lg:pt-16">
           <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3.5 py-1.5 text-xs font-semibold tracking-tight text-white/90 backdrop-blur-sm">
             <span className="h-1.5 w-1.5 rounded-full bg-[#86efac]" aria-hidden="true" />
             Politeknik Negeri Lampung · Sarana &amp; Prasarana
           </span>
 
-          <h1 className="mt-6 max-w-3xl text-[36px] font-bold leading-[1.04] tracking-[-0.04em] text-white sm:text-[58px] lg:text-[72px] text-balance">
+          <h1 className="mt-4 max-w-3xl text-[32px] font-bold leading-[1.06] tracking-[-0.035em] text-white sm:text-[48px] lg:text-[62px] text-balance">
             Temukan Ruang untuk&nbsp;Kegiatan Anda
           </h1>
 
-          <p className="mt-5 max-w-xl text-sm leading-relaxed text-white/75 sm:text-base">
+          <p className="mt-3.5 max-w-xl text-xs leading-relaxed text-white/80 sm:text-sm md:text-base">
             Telusuri gedung kampus Polinela, periksa ketersediaan jadwal, dan ajukan peminjaman atau penyewaan dalam satu alur yang jelas.
           </p>
         </div>
 
-        {/* Floating search dock — anchored to bottom of hero (responsive relative on mobile, absolute overlap on desktop) */}
-        <div className="relative z-20 mx-auto -mt-14 px-4 sm:absolute sm:bottom-0 sm:left-0 sm:right-0 sm:mt-0 sm:translate-y-1/2 sm:px-6">
-          <div className="mx-auto max-w-4xl">
-            <div className="editorial-search-dock rounded-[20px] p-5 shadow-2xl sm:p-6">
+        {/* Floating search dock — anchored cleanly inside the first slide */}
+        <div className="relative z-20 mx-auto w-full max-w-4xl px-4 sm:px-6">
+          <div className="editorial-search-dock rounded-[22px] p-4 shadow-2xl sm:p-5 lg:p-6">
               <form action="/gedung" method="get">
                 <div className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-12">
                   <div className="lg:col-span-4">
@@ -232,17 +234,15 @@ export default async function HomePage({ searchParams }) {
                 </div>
               </form>
             </div>
-          </div>
         </div>
       </section>
 
       {/* ═══════════════════════════════════════════════════
           JELAJAHI GEDUNG KAMPUS — Photo card grid
-          (Space above accounts for floating search dock overlap)
           ═══════════════════════════════════════════════════ */}
       <section
         id="katalog-internal"
-        className="scroll-mt-8 mx-auto mt-10 max-w-[1280px] px-4 sm:mt-36 sm:px-6 lg:px-8"
+        className="scroll-mt-8 mx-auto mt-10 max-w-[1280px] px-4 sm:mt-16 sm:px-6 lg:px-8"
         aria-labelledby="featured-buildings-title"
       >
         {/* Section header */}
@@ -376,14 +376,14 @@ export default async function HomePage({ searchParams }) {
                       <div className="mt-auto flex items-center justify-between border-t border-[#E1E5E1] pt-3.5 mt-4">
                         <Link
                           href={`/jadwal?gedung=${encodeURIComponent(building.id)}`}
-                          className="inline-flex min-h-9 items-center gap-1.5 text-xs font-semibold text-[#3B4042] hover:text-[#245C4D]"
+                          className="inline-flex min-h-11 items-center gap-1.5 text-xs font-semibold text-[#3B4042] hover:text-[#245C4D]"
                         >
                           <Calendar size={13} aria-hidden="true" />
                           Cek Jadwal
                         </Link>
                         <Link
                           href={`/gedung/${building.slug}?purpose=loan`}
-                          className="inline-flex min-h-9 items-center gap-1 text-xs font-bold text-[#17191B] group-hover:text-[#245C4D]"
+                          className="inline-flex min-h-11 items-center gap-1 text-xs font-bold text-[#17191B] group-hover:text-[#245C4D]"
                         >
                           {rateText ? 'Detail & Tarif' : 'Detail Ruang'}
                           <ArrowUpRight size={14} aria-hidden="true" />

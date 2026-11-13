@@ -272,8 +272,11 @@ export class UsageService {
       }
 
       const handover = await tx.usageHandover.findUnique({ where: { bookingId } });
-      if (handover && !handover.keyReturnedAt) {
+      if (!handover?.keyGivenAt || !handover.keyReturnedAt) {
         throw new ConflictError('Keys must be returned before completing the booking');
+      }
+      if (booking.startsAt > new Date()) {
+        throw new ConflictError('A future booking cannot be marked as completed');
       }
 
       const updated = await tx.booking.update({

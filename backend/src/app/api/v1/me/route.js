@@ -7,7 +7,7 @@ export async function GET(request) {
     const session = await resolveSession(request);
     const user = await prisma.user.findUniqueOrThrow({
       where: { id: session.user.id },
-      select: { id: true, name: true, email: true, accountCategory: true, userType: true }
+      select: { id: true, name: true, email: true, phone: true, accountCategory: true, userType: true }
     });
     return successResponse({ ...user, roles: session.user.roles });
   } catch (error) {

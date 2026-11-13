@@ -1,4 +1,5 @@
 import { prisma } from '@/server/db/prisma';
+import { getServiceInfo } from '@/server/config/service-info';
 import { NotFoundError, ConflictError, ForbiddenError, UnauthorizedError, ValidationError } from '@/server/errors';
 import { availabilityService } from './availability.service';
 import { recordAuditEvent } from './audit.service';
@@ -73,6 +74,9 @@ export class ApprovalService {
       // 1. Verify availability again before locking slot
       // If we are transitioning to AWAITING_PAYMENT or CONFIRMED, it locks the slot
       const nextStatus = booking.bookingType === 'RENTAL' ? 'AWAITING_PAYMENT' : 'CONFIRMED';
+      if (nextStatus === 'AWAITING_PAYMENT' && !getServiceInfo().rentalOpen) {
+        throw new ConflictError('Persetujuan sewa belum dibuka sampai informasi pembayaran dan layanan resmi dilengkapi.');
+      }
       await availabilityService.lockBuildingSchedule(booking.buildingId, tx);
       const building = await tx.building.findUnique({
         where: { id: booking.buildingId },
@@ -306,10 +310,19 @@ export class ApprovalService {
         throw new ConflictError('The requested time slot is no longer available');
       }
 
-      // Generic development assignment; the process owner must configure actual assignees.
+      // A routed task must have an active, assigned institutional approver.
       const approverRole = await tx.role.findUnique({ where: { name: 'APPROVER' } });
       if (!approverRole) {
         throw new ConflictError('No approver role is configured for this booking');
+      }
+      const approvers = await tx.user.findMany({
+        where: { isActive: true, emailVerified: true, userType: 'INTERNAL', accountCategory: 'DOSEN_PEGAWAI',
+          roles: { some: { roleId: approverRole.id } },
+          buildingAssignments: { some: { buildingId: booking.buildingId, role: 'APPROVER' } } },
+        select: { id: true }
+      });
+      if (!approvers.length) {
+        throw new ConflictError('Tetapkan approver aktif untuk gedung ini melalui Penugasan & Akun sebelum meneruskan pengajuan.');
       }
       const nextStatus = 'AWAITING_APPROVAL';
 
@@ -350,11 +363,7 @@ export class ApprovalService {
         }
       });
 
-      const approvers = await tx.userRole.findMany({
-        where: { roleId: approverRole.id, user: { is: { isActive: true } } },
-        select: { userId: true }
-      });
-      return { booking: updatedBooking, requesterId: booking.requesterId, approverIds: approvers.map(({ userId }) => userId) };
+      return { booking: updatedBooking, requesterId: booking.requesterId, approverIds: approvers.map(({ id }) => id) };
     });
 
     await createNotificationSafely({

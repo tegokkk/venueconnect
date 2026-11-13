@@ -120,62 +120,71 @@ export default function PaymentPanel() {
   };
 
   return (
-    <section aria-labelledby="payment-panel-title" className="space-y-4 rounded-xl border border-[#D8E0E5] bg-white p-5 shadow-xs sm:p-7">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 id="payment-panel-title" className="text-lg font-bold text-[#1F2933]">Verifikasi pembayaran</h2>
-          <p className="mt-1 max-w-3xl text-sm leading-6 text-[#5F6B76]">Antrean menampilkan referensi transfer yang menunggu pemeriksaan. Bukti yang masuk sebelum tenggat menahan slot sampai keputusan verifier.</p>
+    <section aria-labelledby="payment-panel-title" className="space-y-3.5 rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:px-5 sm:py-4">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E1E5E1] pb-3">
+        <div className="flex items-center gap-2">
+          <h2 id="payment-panel-title" className="text-base font-bold text-[#17191B]">Verifikasi Pembayaran</h2>
+          {pageMeta && (
+            <span className="inline-flex h-5 items-center rounded-md border border-[#D9DFD9] bg-[#F4F5F2] px-2 text-[11px] font-bold text-[#17191B]">
+              {pageMeta.total} menunggu
+            </span>
+          )}
         </div>
-        <button type="button" onClick={() => { setLoading(true); setError(''); refresh(); }} disabled={loading} className="min-h-11 rounded-lg border border-[#D8E0E5] px-4 py-2 text-sm font-semibold text-[#1F2933] hover:bg-[#F6F8F7] disabled:opacity-50">Muat ulang</button>
+        <button type="button" onClick={() => { setLoading(true); setError(''); refresh(); }} disabled={loading} className="inline-flex h-8 items-center rounded-lg border border-[#D9DFD9] bg-white px-3 text-xs font-semibold text-[#17191B] hover:bg-[#F4F5F2] disabled:opacity-50">Muat Ulang</button>
       </header>
-      {error && <p role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEE2E2] p-3 text-sm text-[#991B1B]">{error}</p>}
-      {proofDownloadError && <p role="alert" className="rounded-lg border border-[#FECACA] bg-[#FEE2E2] p-3 text-sm text-[#991B1B]">{proofDownloadError}</p>}
-      {notice && <p role="status" className="rounded-lg border border-[#A7F3D0] bg-[#DCFCE7] p-3 text-sm text-[#166534]">{notice}</p>}
-      {loading ? <p role="status" className="text-sm text-[#5F6B76]">Memuat antrean verifikasi…</p> : error ? null : payments.length === 0 ? (
-        <p className="rounded-lg border border-[#D8E0E5] bg-[#F6F8F7] p-4 text-sm text-[#5F6B76]">Tidak ada pembayaran yang menunggu verifikasi.</p>
+      {error && <p role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEE2E2] p-3 text-xs font-semibold text-[#991B1B]">{error}</p>}
+      {proofDownloadError && <p role="alert" className="rounded-xl border border-[#FECACA] bg-[#FEE2E2] p-3 text-xs font-semibold text-[#991B1B]">{proofDownloadError}</p>}
+      {notice && <p role="status" className="rounded-xl border border-[#A7F3D0] bg-[#DCFCE7] p-3 text-xs font-semibold text-[#166534]">{notice}</p>}
+      {loading ? <p role="status" className="py-8 text-center text-xs text-[#626A6C]">Memuat antrean verifikasi…</p> : error ? null : payments.length === 0 ? (
+        <div className="rounded-xl border border-[#E1E5E1] bg-[#F8F9F7] p-8 text-center text-xs text-[#626A6C]">Tidak ada pembayaran yang menunggu verifikasi.</div>
       ) : (
-        <ul className="space-y-4">
+        <ul className="space-y-3.5">
           {payments.map((payment) => (
-            <li key={payment.id} className="rounded-xl border border-[#D8E0E5] p-4">
+            <li key={payment.id} className="rounded-xl border border-[#D9DFD9] p-4">
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="font-semibold text-[#1F2933]">{payment.booking.publicReference} · {payment.booking.building.name}</h3>
-                  <p className="mt-1 text-sm font-medium text-[#1F2933]">{formatAmount(payment.amount, payment.currency)}{payment.method ? ` · ${payment.method}` : ''}</p>
-                  <p className="mt-1 text-xs text-[#5F6B76]">Dibuat {formatDateTime(payment.createdAt)} · Tenggat {payment.dueAt ? formatDateTime(payment.dueAt) : 'belum ditetapkan'}</p>
+                  <h3 className="text-sm font-bold text-[#17191B]">
+                    <span className="font-mono tracking-tight text-[#245C4D] whitespace-nowrap">
+                      {payment.booking.publicReference}
+                    </span>{' '}
+                    · <span>{payment.booking.building.name}</span>
+                  </h3>
+                  <p className="mt-0.5 text-xs font-semibold text-[#245C4D]">{formatAmount(payment.amount, payment.currency)}{payment.method ? ` · ${payment.method}` : ''}</p>
+                  <p className="mt-0.5 text-[11px] text-[#626A6C]">Dibuat {formatDateTime(payment.createdAt)} · Tenggat {payment.dueAt ? formatDateTime(payment.dueAt) : 'belum ditetapkan'}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-[#FEF3C7] px-3 py-1 text-xs font-semibold text-[#854D0E]">{payment.verificationOverdue ? 'Pemeriksaan melewati tenggat' : 'Menunggu verifikasi'}</span>
+                  <span className="rounded-md bg-[#FEF3C7] px-2.5 py-1 text-[11px] font-bold text-[#854D0E]">{payment.verificationOverdue ? 'Melewati Tenggat' : 'Menunggu Verifikasi'}</span>
                   {payment.booking?.id && (
                     <Link
                       href={`/admin/pengajuan/${payment.booking.id}`}
-                      className="inline-flex items-center gap-1 rounded-lg border border-[#D8E0E5] bg-white px-2.5 py-1 text-xs font-semibold text-[#1F2933] hover:bg-[#F6F8F7]"
+                      className="inline-flex min-h-11 sm:h-8 items-center gap-1 rounded-lg border border-[#D9DFD9] bg-white px-2.5 text-xs font-semibold text-[#17191B] hover:bg-[#F4F5F2]"
                     >
-                      <span>Lihat Detail Pengajuan</span>
+                      <span>Detail</span>
                       <ArrowUpRight size={12} aria-hidden="true" />
                     </Link>
                   )}
                 </div>
               </div>
-              {payment.reference && <p className="mt-3 break-all text-sm text-[#1F2933]">Referensi: {payment.reference}</p>}
-              {payment.proof ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D8E0E5] bg-[#F6F8F7] p-3 text-sm text-[#1F2933]">
-                <p className="min-w-0 break-all">Bukti privat: {payment.proof.fileName} · {Math.ceil(payment.proof.fileSize / 1024)} KB · diunggah {formatDateTime(payment.proof.uploadedAt)}</p>
-                <button type="button" onClick={() => downloadProof(payment)} disabled={Boolean(proofDownloadingId) || busyId === payment.id} className="min-h-11 font-semibold text-[#245C4D] underline disabled:opacity-50">{proofDownloadingId === payment.id ? 'Mengunduh…' : 'Unduh bukti privat'}</button>
-              </div> : <p className="mt-3 rounded-lg border border-[#FDE68A] bg-[#FEF3C7]/60 p-3 text-sm text-[#854D0E]">Bukti pembayaran belum diunggah. Cocokkan transfer dengan catatan resmi sebelum mengambil keputusan.</p>}
-              <label className="mt-3 block text-sm font-medium text-[#1F2933]">Catatan keputusan (minimal 3 karakter untuk penolakan)
-                <textarea rows={2} maxLength={2000} value={notes[payment.id] ?? ''} onChange={(event) => setNotes((current) => ({ ...current, [payment.id]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-[#D8E0E5] px-3 py-2 font-normal" />
+              {payment.reference && <p className="mt-2.5 text-xs font-medium text-[#17191B]">Referensi: <span className="font-mono font-bold tracking-tight whitespace-nowrap">{payment.reference}</span></p>}
+              {payment.proof ? <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-[#D9DFD9] bg-[#F8F9F7] p-3 text-xs text-[#17191B]">
+                <p className="min-w-0 break-all">Bukti: <strong>{payment.proof.fileName}</strong> · {Math.ceil(payment.proof.fileSize / 1024)} KB · diunggah {formatDateTime(payment.proof.uploadedAt)}</p>
+                <button type="button" onClick={() => downloadProof(payment)} disabled={Boolean(proofDownloadingId) || busyId === payment.id} className="inline-flex min-h-11 sm:h-8 items-center rounded-lg border border-[#D9DFD9] bg-white px-3 text-xs font-semibold text-[#245C4D] hover:bg-[#E8F2EE] disabled:opacity-50">{proofDownloadingId === payment.id ? 'Mengunduh…' : 'Unduh Bukti'}</button>
+              </div> : <p className="mt-2.5 rounded-lg border border-[#FDE68A] bg-[#FEF3C7]/60 p-2.5 text-xs text-[#854D0E]">Bukti pembayaran belum diunggah oleh pemohon.</p>}
+              <label className="mt-3 block text-xs font-bold text-[#17191B]">Catatan Keputusan (Wajib diisi minimal 3 karakter)
+                <textarea rows={2} maxLength={2000} value={notes[payment.id] ?? ''} onChange={(event) => setNotes((current) => ({ ...current, [payment.id]: event.target.value }))} className="mt-1 block w-full rounded-lg border border-[#D9DFD9] px-3 py-2 text-xs font-normal" />
               </label>
               <div className="mt-3 flex flex-wrap gap-2">
-                <button type="button" disabled={busyId === payment.id || !(notes[payment.id]?.trim())} onClick={() => setConfirmPayment(payment)} className="min-h-11 rounded-lg bg-[#245C4D] px-4 py-2 text-sm font-semibold text-white hover:bg-[#173B32] disabled:opacity-50">{busyId === payment.id ? 'Memproses…' : 'Verifikasi dan konfirmasi booking'}</button>
-                <button type="button" disabled={busyId === payment.id || (notes[payment.id]?.trim().length ?? 0) < 3} onClick={() => setRejectPaymentTarget(payment)} className="min-h-11 rounded-lg border border-[#FECACA] px-4 py-2 text-sm font-semibold text-[#991B1B] hover:bg-[#FEE2E2] disabled:opacity-50">Tolak referensi</button>
+                <button type="button" disabled={busyId === payment.id || !(notes[payment.id]?.trim())} onClick={() => setConfirmPayment(payment)} className="inline-flex min-h-11 sm:h-9 items-center rounded-lg bg-[#17191B] px-3.5 text-xs font-semibold text-white hover:bg-[#245C4D] disabled:opacity-50">{busyId === payment.id ? 'Memproses…' : 'Verifikasi & Konfirmasi'}</button>
+                <button type="button" disabled={busyId === payment.id || (notes[payment.id]?.trim().length ?? 0) < 3} onClick={() => setRejectPaymentTarget(payment)} className="inline-flex min-h-11 sm:h-9 items-center rounded-lg border border-[#FECACA] bg-white px-3.5 text-xs font-semibold text-[#991B1B] hover:bg-[#FEE2E2] disabled:opacity-50">Tolak Referensi</button>
               </div>
             </li>
           ))}
         </ul>
       )}
-      {!loading && !error && pageMeta?.totalPages > 1 && <nav aria-label="Halaman antrean pembayaran" className="flex items-center justify-center gap-3">
-        <button type="button" disabled={page <= 1} onClick={() => { setLoading(true); setError(''); setPage((current) => current - 1); }} className="min-h-11 rounded-lg border border-[#D8E0E5] px-3.5 text-sm font-semibold text-[#1F2933] disabled:opacity-50">Sebelumnya</button>
-        <span className="text-sm text-[#5F6B76]">Halaman {pageMeta.page} dari {pageMeta.totalPages}</span>
-        <button type="button" disabled={page >= pageMeta.totalPages} onClick={() => { setLoading(true); setError(''); setPage((current) => current + 1); }} className="min-h-11 rounded-lg border border-[#D8E0E5] px-3.5 text-sm font-semibold text-[#1F2933] disabled:opacity-50">Berikutnya</button>
+      {!loading && !error && pageMeta?.totalPages > 1 && <nav aria-label="Halaman antrean pembayaran" className="flex items-center justify-center gap-2">
+        <button type="button" disabled={page <= 1} onClick={() => { setLoading(true); setError(''); setPage((current) => current - 1); }} className="inline-flex min-h-11 sm:h-8 items-center rounded-lg border border-[#D9DFD9] bg-white px-3 text-xs font-semibold text-[#17191B] disabled:opacity-50">Sebelumnya</button>
+        <span className="text-xs text-[#626A6C]">Halaman {pageMeta.page} dari {pageMeta.totalPages}</span>
+        <button type="button" disabled={page >= pageMeta.totalPages} onClick={() => { setLoading(true); setError(''); setPage((current) => current + 1); }} className="inline-flex min-h-11 sm:h-8 items-center rounded-lg border border-[#D9DFD9] bg-white px-3 text-xs font-semibold text-[#17191B] disabled:opacity-50">Berikutnya</button>
       </nav>}
       <ConfirmDialog
         open={Boolean(confirmPayment)}

@@ -36,7 +36,10 @@ export async function GET(request) {
       throw new ValidationError('Invalid booking status filter');
     }
 
-    const result = await bookingService.getBookings(session.user.id, page, pageSize, status);
+    const search = searchParams.get('search')?.trim() ?? '';
+    if (search.length > 120) throw new ValidationError('Search must be at most 120 characters');
+
+    const result = await bookingService.getBookings(session.user.id, page, pageSize, status, search);
     return successResponse(result.data, 200, result.meta);
   } catch (error) {
     return errorResponse(error);

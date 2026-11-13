@@ -47,6 +47,8 @@ export async function POST(request) {
     if (!parsed.success) throw new ValidationError('Invalid account authorization', parsed.error.format());
     const { email, category, verificationReference } = parsed.data;
     const account = await prisma.$transaction(async (tx) => {
+      const candidate = await tx.user.findUnique({ where: { email }, select: { id: true } });
+      if (candidate) await tx.$queryRaw`SELECT "id" FROM "User" WHERE "id" = ${candidate.id} FOR UPDATE`;
       const user = await tx.user.findUnique({
         where: { email }, include: { roles: { include: { role: true } } }
       });
@@ -75,6 +77,14 @@ export async function POST(request) {
         if (verifier) await tx.userRole.deleteMany({ where: { userId: user.id, roleId: verifier.id } });
       }
       await tx.authSession.deleteMany({ where: { userId: user.id } });
+      const pendingIdentity = await tx.identityVerification.findUnique({ where: { userId: user.id } });
+      if (pendingIdentity?.status === 'PENDING') {
+        await tx.identityVerification.update({ where: { id: pendingIdentity.id }, data: {
+          status: pendingIdentity.requestedCategory === nextCategory ? 'APPROVED' : 'REJECTED',
+          reviewNote: `Kategori ditetapkan melalui pemeriksaan institusi: ${verificationReference}`,
+          reviewedById: session.user.id, reviewedAt: new Date()
+        } });
+      }
       await recordAuditEvent(tx, {
         actorId: session.user.id, action: 'account.institutional_authorized',
         entityType: 'User', entityId: user.id,

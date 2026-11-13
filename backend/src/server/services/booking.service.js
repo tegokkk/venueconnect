@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { prisma } from '@/server/db/prisma';
+import { getServiceInfo } from '@/server/config/service-info';
 import { ConflictError, NotFoundError, ValidationError } from '@/server/errors';
 import { availabilityService } from './availability.service';
 import { toBookingDto } from '@/server/dto/booking.dto';
@@ -7,6 +8,8 @@ import { recordAuditEvent } from './audit.service';
 import { createNotificationSafely } from './notification.service';
 import { lockBookingForUpdate } from '@/server/db/locks';
 import { isApplicantCategoryAllowed } from '@/server/validations/applicant-category.validation';
+import { phoneSchema } from '@/server/validations/phone.validation';
+import { getOperatorAccessContext, getBookingCapabilities, pendingApprovalSelection } from '@/server/auth/operator-access';
 
 export class BookingService {
   async getRentalQuote(buildingId, startsAtInput, endsAtInput) {
@@ -35,7 +38,9 @@ export class BookingService {
     };
   }
 
-  async getAdminOverview() {
+  async getAdminOverview(actor) {
+    const context = await getOperatorAccessContext(prisma, actor);
+    const scoped = (where = {}) => ({ AND: [context.scope, where] });
     const now = new Date();
     const wibOffsetMs = 7 * 60 * 60 * 1000;
     const wibNow = new Date(now.getTime() + wibOffsetMs);
@@ -58,46 +63,47 @@ export class BookingService {
     ] = await Promise.all([
       prisma.booking.groupBy({
         by: ['status'],
+        where: scoped(),
         _count: { _all: true }
       }),
       prisma.booking.groupBy({
         by: ['bookingType'],
-        where: { status: { not: 'DRAFT' } },
+        where: scoped({ status: { not: 'DRAFT' } }),
         _count: { _all: true }
       }),
       prisma.booking.count({
-        where: {
+        where: scoped({
           status: 'CONFIRMED',
           startsAt: { lte: endOfTodayWib },
           endsAt: { gte: startOfTodayWib },
           usageHandover: { is: null }
-        }
+        })
       }),
       prisma.booking.count({
-        where: {
+        where: scoped({
           status: 'CONFIRMED',
           usageHandover: {
             is: {
               keyReturnedAt: null
             }
           }
-        }
+        })
       }),
       prisma.booking.count({
-        where: {
+        where: scoped({
           status: 'CONFIRMED',
           endsAt: { lt: now },
           OR: [
             { usageHandover: { is: null } },
             { usageHandover: { is: { keyReturnedAt: null } } }
           ]
-        }
+        })
       }),
       prisma.booking.findMany({
-        where: {
+        where: scoped({
           status: { in: ['CONFIRMED', 'AWAITING_PAYMENT', 'AWAITING_APPROVAL', 'SUBMITTED'] },
           endsAt: { gte: now }
-        },
+        }),
         orderBy: [{ startsAt: 'asc' }, { id: 'asc' }],
         take: 6,
         select: {
@@ -115,14 +121,14 @@ export class BookingService {
         }
       }),
       prisma.booking.findMany({
-        where: {
+        where: scoped({
           OR: [
             { status: 'CONFIRMED', endsAt: { lt: now } },
             { status: 'SUBMITTED' },
             { status: 'UNDER_REVIEW' },
             { status: 'AWAITING_PAYMENT' }
           ]
-        },
+        }),
         orderBy: [{ startsAt: 'asc' }, { createdAt: 'asc' }],
         take: 6,
         select: {
@@ -141,6 +147,7 @@ export class BookingService {
         }
       }),
       prisma.bookingStatusHistory.findMany({
+        where: { booking: { is: context.scope } },
         orderBy: [{ createdAt: 'desc' }],
         take: 8,
         select: {
@@ -189,7 +196,8 @@ export class BookingService {
     };
   }
 
-  async getAdminBookings(page = 1, pageSize = 20, options = {}) {
+  async getAdminBookings(page = 1, pageSize = 20, options = {}, actor) {
+    const context = await getOperatorAccessContext(prisma, actor);
     const filterOptions = typeof options === 'string' ? { status: options } : options;
     const {
       status,
@@ -285,7 +293,7 @@ export class BookingService {
       ...(parsedEndDate && Number.isFinite(parsedEndDate.getTime())
         ? { startsAt: { lte: parsedEndDate } }
         : {}),
-      ...(andConditions.length > 0 ? { AND: andConditions } : {})
+      AND: [context.scope, ...andConditions]
     };
 
     let orderBy = [{ createdAt: 'desc' }, { id: 'desc' }];
@@ -305,6 +313,9 @@ export class BookingService {
         orderBy,
         select: {
           id: true,
+          buildingId: true,
+          requesterId: true,
+          approvalSteps: pendingApprovalSelection,
           publicReference: true,
           bookingType: true,
           applicantCategory: true,
@@ -374,6 +385,8 @@ export class BookingService {
     return {
       data: rows.map((row) => ({
         ...row,
+        approvalSteps: undefined,
+        capabilities: getBookingCapabilities(context, row),
         payments: (row.payments ?? []).map((p) => ({
           ...p,
           amount: p.amount?.toString?.() ?? p.amount
@@ -384,6 +397,11 @@ export class BookingService {
   }
 
   async createBooking(data, requesterId) {
+    if (data.bookingType === 'RENTAL' && !getServiceInfo().rentalOpen) {
+      throw new ConflictError('Pengajuan sewa publik belum dibuka. Informasi layanan resmi masih disiapkan pengelola.');
+    }
+    const contact = phoneSchema.safeParse(data.phone);
+    if (!contact.success) throw new ValidationError('Nomor WhatsApp yang valid wajib disertakan dalam pengajuan.');
     const rawFacilityIds = Array.isArray(data?.requestedFacilityIds) ? data.requestedFacilityIds : [];
     const requestHash = data.requestKey
       ? createHash('sha256').update(JSON.stringify({ ...data, requestedFacilityIds: [...rawFacilityIds].sort() })).digest('hex')
@@ -515,6 +533,8 @@ export class BookingService {
       const initialStatus = data.applicantCategory === 'MAHASISWA' ? 'DRAFT' : 'SUBMITTED';
       const publicReference = `BK-${Date.now().toString(36).toUpperCase()}-${randomUUID().slice(0, 8).toUpperCase()}`;
 
+      await tx.user.update({ where: { id: requesterId }, data: { phone: contact.data } });
+
       const booking = await tx.booking.create({
         data: {
           publicReference,
@@ -578,11 +598,11 @@ export class BookingService {
   }
 
   async submitDraftBooking(bookingId, requesterId) {
-    const booking = await prisma.$transaction(async (tx) => {
+    const { booking, submittedNow } = await prisma.$transaction(async (tx) => {
       await lockBookingForUpdate(bookingId, tx);
       const existing = await tx.booking.findUnique({
         where: { id: bookingId },
-        include: { requester: { select: { isActive: true } }, building: { select: { isActive: true } } }
+        include: { requester: { select: { isActive: true, phone: true } }, building: { select: { isActive: true } } }
       });
       if (!existing || existing.requesterId !== requesterId) {
         throw new NotFoundError('Booking not found');
@@ -590,11 +610,22 @@ export class BookingService {
       if (!existing.requester.isActive || !existing.building.isActive) {
         throw new ConflictError('Requester and building must remain active');
       }
-      if (existing.status !== 'DRAFT' || existing.applicantCategory !== 'MAHASISWA') {
+      if (existing.applicantCategory !== 'MAHASISWA') {
+        throw new ConflictError('Only a student draft can be submitted through this route');
+      }
+      if (existing.status !== 'DRAFT') {
+        const alreadySubmitted = await tx.bookingStatusHistory.findFirst({
+          where: { bookingId, fromStatus: 'DRAFT', toStatus: 'SUBMITTED' },
+          select: { id: true }
+        });
+        if (alreadySubmitted) return { booking: existing, submittedNow: false };
         throw new ConflictError('Only a student draft can be submitted through this route');
       }
       if (existing.startsAt <= new Date()) {
         throw new ConflictError('The booking start time has passed');
+      }
+      if (!phoneSchema.safeParse(existing.requester.phone).success) {
+        throw new ValidationError('Lengkapi nomor WhatsApp yang valid di Profil & Identitas sebelum mengirim pengajuan.');
       }
       const documentCount = await tx.bookingDocument.count({ where: { bookingId } });
       if (documentCount !== 1) {
@@ -628,10 +659,10 @@ export class BookingService {
         entityId: bookingId,
         metadata: { fromStatus: 'DRAFT', toStatus: 'SUBMITTED', applicantCategory: 'MAHASISWA' }
       });
-      return updated;
+      return { booking: updated, submittedNow: true };
     });
 
-    await createNotificationSafely({
+    if (submittedNow) await createNotificationSafely({
       userId: requesterId,
       type: 'BOOKING_SUBMITTED',
       title: 'Pengajuan tercatat',
@@ -642,9 +673,19 @@ export class BookingService {
     return toBookingDto(booking);
   }
 
-  async getBookings(requesterId, page = 1, pageSize = 20, statuses = []) {
+  async getBookings(requesterId, page = 1, pageSize = 20, statuses = [], search = '') {
     const skip = (page - 1) * pageSize;
-    const where = { requesterId, ...(statuses.length ? { status: { in: statuses } } : {}) };
+    const where = {
+      requesterId,
+      ...(statuses.length ? { status: { in: statuses } } : {}),
+      ...(search ? {
+        OR: [
+          { publicReference: { contains: search, mode: 'insensitive' } },
+          { eventName: { contains: search, mode: 'insensitive' } },
+          { building: { name: { contains: search, mode: 'insensitive' } } }
+        ]
+      } : {})
+    };
     
     const [data, total] = await Promise.all([
       prisma.booking.findMany({
@@ -682,9 +723,12 @@ export class BookingService {
     return {
       total: Object.values(counts).reduce((sum, count) => sum + count, 0),
       pending: ['DRAFT', 'SUBMITTED', 'UNDER_REVIEW', 'REVISION_REQUESTED', 'AWAITING_APPROVAL', 'AWAITING_PAYMENT'].reduce((sum, status) => sum + (counts[status] ?? 0), 0),
+      needsAction: ['DRAFT', 'REVISION_REQUESTED', 'AWAITING_PAYMENT'].reduce((sum, status) => sum + (counts[status] ?? 0), 0),
       confirmed: counts.CONFIRMED ?? 0,
       completed: counts.COMPLETED ?? 0,
-      rejected: counts.REJECTED ?? 0
+      rejected: counts.REJECTED ?? 0,
+      cancelled: (counts.CANCELLED ?? 0) + (counts.EXPIRED ?? 0),
+      byStatus: counts
     };
   }
 
@@ -694,7 +738,7 @@ export class BookingService {
       const existing = await tx.booking.findUnique({
         where: { id: bookingId },
         include: {
-          requester: { select: { isActive: true } },
+          requester: { select: { isActive: true, phone: true } },
           building: { select: { isActive: true, capacity: true } }
         }
       });
@@ -703,6 +747,9 @@ export class BookingService {
       }
       if (existing.status !== 'REVISION_REQUESTED' || existing.applicantCategory !== 'MAHASISWA') {
         throw new ConflictError('Only a student booking awaiting revision can be resubmitted');
+      }
+      if (!phoneSchema.safeParse(existing.requester.phone).success) {
+        throw new ValidationError('Lengkapi nomor WhatsApp yang valid di Profil & Identitas sebelum mengirim ulang pengajuan.');
       }
       if (!existing.requester.isActive || !existing.building.isActive) {
         throw new ConflictError('Requester and building must remain active');

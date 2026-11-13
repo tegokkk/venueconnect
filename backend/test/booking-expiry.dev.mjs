@@ -44,6 +44,7 @@ try {
 
   console.log(`[TEST] Creating Booking 1 on slot: ${startsAt.toISOString()} - ${endsAt.toISOString()}`);
   const created1 = await bookingService.createBooking({
+    phone: '081234567890',
     buildingId: building.id,
     bookingType: 'RENTAL',
     applicantCategory: 'UMUM',
@@ -76,6 +77,7 @@ try {
   let creationConflictCaught = false;
   try {
     await bookingService.createBooking({
+      phone: '081234567890',
       buildingId: building.id,
       bookingType: 'RENTAL',
       applicantCategory: 'UMUM',
@@ -130,6 +132,7 @@ try {
   // Now verify slot is released! Booking 2 CAN NOW BE CREATED on that exact slot!
   console.log('[TEST] Creating Booking 2 on the newly released slot...');
   const created2 = await bookingService.createBooking({
+    phone: '081234567890',
     buildingId: building.id,
     bookingType: 'RENTAL',
     applicantCategory: 'UMUM',

@@ -103,7 +103,7 @@ try {
   $env:PATH = "$pgBin;$oldPath"
   $env:DATABASE_URL = $dbValue
   $env:PGPASSWORD = $sourcePassword
-  $countSql = 'SELECT (SELECT COUNT(*) FROM "Building"), (SELECT COUNT(*) FROM "BuildingRate"), (SELECT COUNT(*) FROM "Booking"), (SELECT COUNT(*) FROM "_prisma_migrations")'
+  $countSql = 'SELECT (SELECT COUNT(*) FROM "Building"), (SELECT COUNT(*) FROM "BuildingRate"), (SELECT COUNT(*) FROM "Booking"), (SELECT COUNT(*) FROM "IdentityVerification"), (SELECT COUNT(*) FROM "JobState"), (SELECT COUNT(*) FROM "_prisma_migrations")'
   [IO.File]::WriteAllText($countSqlFile, $countSql, [Text.UTF8Encoding]::new($false))
   $sourceCounts = (& (Join-Path $pgBin 'psql.exe') --host=$($dbUri.Host) --port=$($dbUri.Port) --username=$sourceUser --dbname=$database --no-password --tuples-only --no-align --file=$countSqlFile) -join ''
   if ($LASTEXITCODE -ne 0) { throw 'Source count query failed.' }
@@ -134,7 +134,7 @@ try {
   if ($LASTEXITCODE -ne 0) { throw 'Private storage snapshot failed.' }
   $storageManifest = Get-Content -LiteralPath (Join-Path $storageArchive 'manifest.json') -Raw | ConvertFrom-Json
   $storageKeys = @($storageManifest.files | ForEach-Object { $_.key })
-  $privateKeysSql = 'SELECT key FROM (SELECT "storageKey" AS key FROM "BookingDocument" UNION SELECT "proofStorageKey" AS key FROM "Payment" WHERE "proofStorageKey" IS NOT NULL) AS private_keys ORDER BY key'
+  $privateKeysSql = 'SELECT key FROM (SELECT "storageKey" AS key FROM "BookingDocument" UNION SELECT "proofStorageKey" AS key FROM "Payment" WHERE "proofStorageKey" IS NOT NULL UNION SELECT "storageKey" AS key FROM "IdentityVerification") AS private_keys ORDER BY key'
   [IO.File]::WriteAllText($privateKeysSqlFile, $privateKeysSql, [Text.UTF8Encoding]::new($false))
   $sourcePrivateKeys = @(& (Join-Path $pgBin 'psql.exe') --host=$($dbUri.Host) --port=$($dbUri.Port) --username=$sourceUser --dbname=$database --no-password --tuples-only --no-align --file=$privateKeysSqlFile)
   if ($LASTEXITCODE -ne 0) { throw 'Source private storage key query failed.' }
