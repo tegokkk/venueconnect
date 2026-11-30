@@ -73,7 +73,10 @@ export const auth =
         '/request-password-reset': { window: 3600, max: process.env.NODE_ENV === 'production' ? 5 : 30 }
       }
     },
-    advanced: { database: { generateId: () => crypto.randomUUID() } },
+    advanced: {
+      useSecureCookies: (process.env.BETTER_AUTH_URL || '').startsWith('https://'),
+      database: { generateId: () => crypto.randomUUID() }
+    },
     plugins: [nextCookies()]
   });
 

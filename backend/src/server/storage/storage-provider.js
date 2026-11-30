@@ -106,6 +106,8 @@ export class S3StorageProvider extends StorageProvider {
 export function createStorageProvider() {
   const provider = process.env.STORAGE_PROVIDER || 'local';
   if (provider === 's3') return new S3StorageProvider();
-  if (provider === 'local' && process.env.NODE_ENV !== 'production') return new LocalStorageProvider();
+  if (provider === 'local' && (process.env.NODE_ENV !== 'production' || process.env.ALLOW_LOCAL_STORAGE === 'true')) {
+    return new LocalStorageProvider();
+  }
   throw new Error(`Unsupported storage provider: ${provider}`);
 }

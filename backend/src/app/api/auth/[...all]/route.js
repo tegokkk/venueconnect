@@ -6,7 +6,7 @@ const handlers = toNextJsHandler(auth);
 function configured() {
   return process.env.NODE_ENV !== 'production' || (process.env.BETTER_AUTH_URL
     && (process.env.BETTER_AUTH_SECRET || '').length >= 32
-    && process.env.SMTP_HOST && process.env.SMTP_FROM);
+    && (process.env.ALLOW_NO_SMTP === 'true' || (process.env.SMTP_HOST && process.env.SMTP_FROM)));
 }
 
 export async function GET(request, context) {
