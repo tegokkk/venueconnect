@@ -8,6 +8,7 @@ import { usePathname } from 'next/navigation';
 import useSWR from 'swr';
 import {
   LayoutDashboard,
+  ClipboardList,
   FileSpreadsheet,
   ReceiptText,
   CheckCircle2,
@@ -16,6 +17,8 @@ import {
   CalendarDays,
   KeyRound,
   Building2,
+  BarChart3,
+  FileDown,
   History,
   Users,
   ArrowUpRight,
@@ -73,9 +76,15 @@ const NAV_GROUPS = [
     title: 'Pengajuan',
     items: [
       {
+        href: '/admin/antrean',
+        label: 'Antrean Pemeriksaan',
+        icon: ClipboardList,
+        roles: ['ADMIN']
+      },
+      {
         href: '/persetujuan',
         label: 'Antrean Persetujuan',
-        icon: FileSpreadsheet,
+        icon: CheckCircle2,
         roles: ['ADMIN', 'APPROVER']
       },
       {
@@ -122,19 +131,36 @@ const NAV_GROUPS = [
     ]
   },
   {
-    title: 'Master & Arsip',
+    title: 'Analitik & Arsip',
     items: [
       {
-        href: '/admin/gedung',
-        label: 'Gedung & Tarif',
-        icon: Building2,
-        roles: ['ADMIN', 'PAYMENT_VERIFIER']
+        href: '/admin/rekap',
+        label: 'Rekap PDF & Excel',
+        icon: FileDown,
+        roles: ['ADMIN']
+      },
+      {
+        href: '/admin/trafik',
+        label: 'Trafik Website',
+        icon: BarChart3,
+        roles: ['ADMIN']
       },
       {
         href: '/admin/riwayat',
         label: 'Riwayat',
         icon: History,
         roles: ['ADMIN', 'APPROVER', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER']
+      }
+    ]
+  },
+  {
+    title: 'Master Data',
+    items: [
+      {
+        href: '/admin/gedung',
+        label: 'Gedung & Tarif',
+        icon: Building2,
+        roles: ['ADMIN', 'PAYMENT_VERIFIER']
       },
       {
         href: '/admin/penugasan',
@@ -167,6 +193,15 @@ function getActivePageMeta(pathname, userRoles = []) {
   }
   if (pathname.startsWith('/admin/notifikasi')) {
     return { title: 'Notifikasi', subtitle: 'Pemberitahuan pengajuan, revisi berkas, dan pembayaran' };
+  }
+  if (pathname.startsWith('/admin/antrean')) {
+    return { title: 'Antrean Pemeriksaan', subtitle: 'Daftar pengajuan peminjaman dan penyewaan yang perlu ditinjau' };
+  }
+  if (pathname.startsWith('/admin/rekap')) {
+    return { title: 'Rekap PDF & Excel', subtitle: 'Unduh laporan rekapitulasi peminjaman per gedung atau seluruh gedung' };
+  }
+  if (pathname.startsWith('/admin/trafik')) {
+    return { title: 'Trafik Website', subtitle: 'Statistik kunjungan halaman publik VenueConnect Polinela' };
   }
   if (pathname.startsWith('/admin/peminjaman')) {
     return { title: 'Pengajuan Peminjaman', subtitle: 'Peminjaman gedung internal sivitas akademika' };
@@ -254,24 +289,31 @@ export default function OperatorShell({ children }) {
       <aside className="sticky top-0 hidden h-screen w-56 shrink-0 flex-col justify-between border-r border-[#17191B] bg-[#17191B] text-white lg:flex">
         <div className="flex min-h-0 flex-1 flex-col">
           {/* Brand Header */}
-          <div className="flex h-14 shrink-0 items-center gap-2.5 border-b border-white/10 px-4">
-            <div className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-white/10 p-1.5 ring-1 ring-white/15">
-              <Image
-                src="/images/polinela-logo.png"
-                width={20}
-                height={20}
-                alt="Logo Politeknik Negeri Lampung"
-                className="h-auto w-auto object-contain"
-              />
-            </div>
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-xs font-bold tracking-tight text-white">VenueConnect</span>
-                <span className="rounded bg-[#245C4D] px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">
-                  {primaryRoleBadge}
-                </span>
+          <div className="shrink-0 border-b border-white/10 px-4 py-3">
+            <div className="flex items-center gap-2.5">
+              <div className="relative flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-white/10 p-1.5 ring-1 ring-white/15">
+                <Image
+                  src="/images/polinela-logo.png"
+                  width={22}
+                  height={22}
+                  alt="Logo Politeknik Negeri Lampung"
+                  className="h-auto w-auto object-contain"
+                />
               </div>
-              <p className="truncate text-[10px] text-white/55">Politeknik Negeri Lampung</p>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-bold leading-tight tracking-tight text-white">
+                  VenueConnect
+                </p>
+                <p className="mt-0.5 truncate text-[10px] leading-tight text-white/60">
+                  Politeknik Negeri Lampung
+                </p>
+              </div>
+            </div>
+            <div className="mt-2.5">
+              <span className="inline-flex items-center gap-1.5 rounded-md bg-[#245C4D] px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-white whitespace-nowrap">
+                <span className="h-1.5 w-1.5 rounded-full bg-emerald-300" aria-hidden="true" />
+                <span>{primaryRoleBadge}</span>
+              </span>
             </div>
           </div>
 
@@ -472,11 +514,17 @@ export default function OperatorShell({ children }) {
               </button>
               <div className="min-w-0">
                 <div className="flex items-center gap-2">
-                  <span className="truncate text-sm font-bold text-[#17191B] sm:text-[15px]">
+                  <span
+                    suppressHydrationWarning
+                    className="truncate text-sm font-bold text-[#17191B] sm:text-[15px]"
+                  >
                     {activeMeta.title}
                   </span>
                 </div>
-                <p className="hidden truncate text-[11px] text-[#626A6C] sm:block">
+                <p
+                  suppressHydrationWarning
+                  className="hidden truncate text-[11px] text-[#626A6C] sm:block"
+                >
                   {activeMeta.subtitle}
                 </p>
               </div>

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search } from 'lucide-react';
 import { authorizeInstitutionalAccount, getInstitutionalAccount, setInstitutionalAccountActive } from '@/lib/api-client';
 
@@ -10,15 +10,39 @@ const categoryLabels = {
   PAYMENT_VERIFIER: 'BLU (Badan Layanan Umum)'
 };
 
-export default function InstitutionalAccountsPanel() {
-  const [email, setEmail] = useState('');
+export default function InstitutionalAccountsPanel({ prefillEmail = '', onUpdated = null }) {
+  const [email, setEmail] = useState(() => prefillEmail.trim().toLowerCase());
   const [account, setAccount] = useState(null);
   const [category, setCategory] = useState('DOSEN_PEGAWAI');
   const [reference, setReference] = useState('');
   const [attested, setAttested] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState(() => Boolean(prefillEmail.trim()));
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    const target = prefillEmail.trim().toLowerCase();
+    if (!target) return;
+    let cancelled = false;
+    getInstitutionalAccount(target)
+      .then((result) => {
+        if (cancelled) return;
+        if (!result.data) {
+          setError('Akun belum ditemukan. Pengguna perlu mendaftar dan memverifikasi emailnya terlebih dahulu.');
+        } else {
+          setAccount(result.data);
+        }
+      })
+      .catch((cause) => {
+        if (!cancelled) setError(cause.message || 'Akun belum dapat dicari.');
+      })
+      .finally(() => {
+        if (!cancelled) setBusy(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [prefillEmail]);
 
   async function lookup(event) {
     event.preventDefault();
@@ -64,6 +88,7 @@ export default function InstitutionalAccountsPanel() {
       }
       setReference('');
       setAttested(false);
+      onUpdated?.();
     } catch (cause) {
       setError(cause.message || 'Perubahan akun belum dapat disimpan.');
     } finally {

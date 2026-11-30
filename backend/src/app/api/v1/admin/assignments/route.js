@@ -51,7 +51,10 @@ export async function POST(request) {
       if (!user?.isActive || !user.emailVerified || !building?.isActive) {
         throw new NotFoundError('Verified active user and building are required');
       }
-      if (user.userType !== 'INTERNAL' || user.accountCategory !== 'DOSEN_PEGAWAI') {
+      const isAuthorizedStaffOrOperator =
+        user.accountCategory === 'DOSEN_PEGAWAI' ||
+        user.roles.some((entry) => ['BUILDING_OFFICER', 'APPROVER', 'ADMIN'].includes(entry.role.name));
+      if (user.userType !== 'INTERNAL' || !isAuthorizedStaffOrOperator) {
         throw new ValidationError('Authorize this staff account using an official verification reference first');
       }
       const userId = user.id;

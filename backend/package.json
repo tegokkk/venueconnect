@@ -11,7 +11,6 @@
     "test:unit": "node --test test/*.test.js",
     "test:integration": "node test/integration.dev.mjs",
     "test:expiry": "tsx --tsconfig jsconfig.json test/booking-expiry.dev.mjs",
-    "test:rate-limit": "node test/assistant-rate-limit.dev.mjs",
     "test:traffic-isolated": "tsx --tsconfig jsconfig.json scripts/verify-traffic-isolated.mjs",
     "booking:expire": "tsx --tsconfig jsconfig.json ../scripts/expire-overdue-bookings.mjs",
     "db:generate": "prisma generate",
@@ -30,14 +29,12 @@
     "postinstall": "prisma generate"
   },
   "dependencies": {
-    "@ai-sdk/google": "^4.0.93",
     "@aws-sdk/client-s3": "^3.1161.0",
     "@better-auth/prisma-adapter": "^1.7.15",
     "@prisma/adapter-pg": "7.10.0",
     "@prisma/client": "7.10.0",
-    "ai": "^7.0.137",
     "better-auth": "^1.7.15",
-    "next": "16.4.1",
+    "next": "16.4.6",
     "nodemailer": "^10.3.1",
     "pg": "^8.16.3",
     "react": "19.3.0",
@@ -47,7 +44,7 @@
   "devDependencies": {
     "@tailwindcss/turbopack": "^4",
     "eslint": "^9",
-    "eslint-config-next": "16.4.1",
+    "eslint-config-next": "16.4.6",
     "prisma": "7.10.0",
     "tailwindcss": "^4",
     "tsx": "^4.20.6"
@@ -55,7 +52,8 @@
   "overrides": {
     "mysql2": "3.24.5",
     "deepmerge-ts": "8.0.2",
-    "minimatch": "^11.0.3"
+    "minimatch": "^11.0.3",
+    "effect": "^3.22.5"
   },
   "allowScripts": {
     "@prisma/engines@7.10.0": true,

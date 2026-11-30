@@ -159,7 +159,7 @@ try {
     await waitCount(count + 1);
     await page.reload({ waitUntil: 'networkidle' }); await waitCount(count + 2);
     await page.locator('a[href="/prosedur"]').first().click(); await page.waitForURL('**/prosedur'); await waitCount(count + 3);
-    await page.goto('http://localhost:3000/admin', { waitUntil: 'networkidle', timeout: 120_000 });
+    await page.goto('http://localhost:3000/admin/trafik', { waitUntil: 'networkidle', timeout: 120_000 });
     const panel = page.locator('section').filter({ has: page.getByRole('heading', { name: 'Trafik Website', exact: true }) });
     await panel.getByText('Halaman paling sering dikunjungi').waitFor({ timeout: 30_000 });
     assert.equal(await prisma.websitePageView.count(), count + 3);

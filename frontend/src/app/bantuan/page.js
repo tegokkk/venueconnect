@@ -1,18 +1,18 @@
 import Link from 'next/link';
 import {
-  Sparkles,
   HelpCircle,
   ChevronDown,
   MapPin,
   Clock,
-  Building2
+  Building2,
+  CalendarDays,
+  FileText
 } from 'lucide-react';
-import AssistantPanel from './assistant-panel';
 import ServiceInformation from '@/components/service-information';
 
 export const metadata = {
   title: 'Pusat Bantuan & Panduan Layanan | VenueConnect Polinela',
-  description: 'Tanyakan informasi gedung, fasilitas, tarif sewa luar kampus, dan ketersediaan VenueConnect Polinela.',
+  description: 'Informasi panduan peminjaman gedung, fasilitas, tarif sewa luar kampus, dan ketersediaan VenueConnect Polinela.',
 };
 
 export default function HelpPage() {
@@ -25,49 +25,36 @@ export default function HelpPage() {
           <span>Pusat Bantuan &amp; Panduan Penggunaan</span>
         </div>
         <h1 className="text-[28px] font-bold tracking-[-0.03em] text-[#17191B] sm:text-[40px] leading-[1.1]">
-          Panduan Layanan &amp; Asisten AI
+          Pusat Bantuan &amp; Panduan Layanan
         </h1>
         <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#626A6C] sm:text-base">
           Temukan jawaban seputar prosedur peminjaman internal civitas akademika, pengajuan penyewaan umum, serta cara memeriksa ketersediaan jadwal gedung di Polinela.
         </p>
-      </div>
 
-      {/* AI Assistant Showcase Banner */}
-      <section
-        aria-labelledby="assistant-direct-heading"
-        className="overflow-hidden rounded-[24px] border border-[#E1E5E1] bg-[#F4F5F2]/60 p-6 sm:p-8"
-      >
-        <div className="grid items-start gap-8 lg:grid-cols-5">
-          <div className="space-y-4 lg:col-span-2">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-[#17191B] px-3 py-1 text-xs font-semibold text-white">
-              <Sparkles size={13} className="text-[#86efac]" aria-hidden="true" />
-              <span>Asisten Pencarian Katalog</span>
-            </div>
-            <h2 id="assistant-direct-heading" className="text-2xl font-bold tracking-tight text-[#17191B]">
-              Tanya Asisten VenueConnect
-            </h2>
-            <p className="text-sm leading-relaxed text-[#3B4042]">
-              Gunakan panel percakapan di samping untuk menanyakan kapasitas ruangan yang tercatat di katalog, daftar fasilitas, maupun langkah pengajuan permohonan.
-            </p>
-            <div className="rounded-2xl border border-[#E1E5E1] bg-white p-4 text-xs leading-relaxed text-[#626A6C]">
-              <strong className="block text-[#17191B]">Catatan Penting:</strong>
-              Jawaban asisten AI merupakan panduan awal berdasarkan data katalog. Keputusan persetujuan peminjaman atau penyewaan tetap diterbitkan oleh Subbagian Rumah Tangga Polinela.
-            </div>
-          </div>
-
-          <div className="overflow-hidden rounded-[20px] border border-[#E1E5E1] bg-white lg:col-span-3">
-            <div className="flex items-center gap-2 border-b border-[#E1E5E1] bg-[#17191B] px-4 py-3 text-white">
-              <Sparkles size={15} className="text-[#86efac]" aria-hidden="true" />
-              <h3 className="text-xs font-bold uppercase tracking-wider">
-                Konsultasi Langsung di Halaman
-              </h3>
-            </div>
-            <div className="max-h-[28rem] overflow-y-auto">
-              <AssistantPanel instanceId="help-page" />
-            </div>
-          </div>
+        <div className="mt-5 flex flex-wrap gap-2.5">
+          <Link
+            href="/gedung"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#17191B] px-5 text-xs font-semibold text-white transition-colors hover:bg-[#245C4D]"
+          >
+            <Building2 size={14} aria-hidden="true" />
+            <span>Katalog Gedung</span>
+          </Link>
+          <Link
+            href="/jadwal"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E1E5E1] bg-white px-5 text-xs font-semibold text-[#17191B] transition-colors hover:bg-[#F4F5F2]"
+          >
+            <CalendarDays size={14} className="text-[#245C4D]" aria-hidden="true" />
+            <span>Kalender Ketersediaan</span>
+          </Link>
+          <Link
+            href="/prosedur"
+            className="inline-flex min-h-11 items-center gap-2 rounded-full border border-[#E1E5E1] bg-white px-5 text-xs font-semibold text-[#17191B] transition-colors hover:bg-[#F4F5F2]"
+          >
+            <FileText size={14} className="text-[#245C4D]" aria-hidden="true" />
+            <span>Alur Prosedur Lengkap</span>
+          </Link>
         </div>
-      </section>
+      </div>
 
       {/* Pertanyaan yang sering diajukan (FAQ) */}
       <section aria-labelledby="faq-heading" className="space-y-4">
@@ -105,10 +92,6 @@ export default function HelpPage() {
             [
               'Bagaimana jika pengajuan saya berstatus "Perlu perbaikan"?',
               'Buka detail pengajuan di dasbor pemohon, baca alasan revisi dari petugas verifikasi, unggah dokumen perbaikan bila diminta, lalu klik tombol "Kirim ulang pengajuan".',
-            ],
-            [
-              'Apakah jawaban dari asisten AI merupakan persetujuan resmi?',
-              'Tidak. Asisten AI hanya membantu menelusuri data katalog dan prosedur. Persetujuan penggunaan ruang dan surat izin resmi sepenuhnya diputuskan oleh Subbagian Rumah Tangga Polinela.',
             ],
           ].map(([question, answer], idx) => (
             <details

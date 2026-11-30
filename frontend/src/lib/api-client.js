@@ -112,6 +112,10 @@ export function getInstitutionalAccount(email) {
   return apiClient.get(`/admin/accounts?email=${encodeURIComponent(email)}`, { cache: 'no-store' });
 }
 
+export function getAdminAccounts() {
+  return apiClient.get('/admin/accounts?list=1', { cache: 'no-store' });
+}
+
 export function authorizeInstitutionalAccount(data) {
   return apiClient.post('/admin/accounts', data);
 }
@@ -140,6 +144,50 @@ export function getServiceInformation() {
 
 export function getAdminBookingSummary() {
   return apiClient.get('/admin/bookings/summary', { cache: 'no-store' });
+}
+
+export function getAdminBookingAnalytics({ period = 'week', buildingId = '' } = {}) {
+  const params = new URLSearchParams({ mode: 'analytics', period });
+  if (buildingId && buildingId !== 'ALL') {
+    params.set('buildingId', buildingId);
+  }
+  return apiClient.get(`/admin/bookings/summary?${params}`, { cache: 'no-store' });
+}
+
+export function getAdminBookingRecap({ period = 'week', buildingId = 'ALL' } = {}) {
+  const params = new URLSearchParams({ format: 'json', period });
+  if (buildingId && buildingId !== 'ALL') {
+    params.set('buildingId', buildingId);
+  }
+  return apiClient.get(`/admin/bookings/recap?${params}`, { cache: 'no-store' });
+}
+
+export async function downloadAdminBookingRecap({ format = 'pdf', period = 'week', buildingId = 'ALL' } = {}) {
+  const normalizedFormat = format === 'excel' ? 'xlsx' : format;
+  const params = new URLSearchParams({ format: normalizedFormat, period, encoding: 'base64' });
+  if (buildingId && buildingId !== 'ALL') {
+    params.set('buildingId', buildingId);
+  }
+  const payload = await apiClient.get(`/admin/bookings/recap?${params}`, { cache: 'no-store' });
+  const fileData = payload?.data;
+  if (!fileData?.base64) {
+    throw new ApiRequestError(`Berkas rekap ${normalizedFormat.toUpperCase()} kosong atau gagal dibuat.`, 500);
+  }
+  const binaryStr = window.atob(fileData.base64);
+  const bytes = new Uint8Array(binaryStr.length);
+  for (let i = 0; i < binaryStr.length; i += 1) {
+    bytes[i] = binaryStr.charCodeAt(i);
+  }
+  if (bytes.length === 0) {
+    throw new ApiRequestError(`Berkas rekap ${normalizedFormat.toUpperCase()} berukuran 0 byte.`, 500);
+  }
+  const mimeType =
+    fileData.mimeType ||
+    (normalizedFormat === 'pdf'
+      ? 'application/pdf'
+      : 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  const filename = fileData.filename || `rekap-peminjaman-${period}.${normalizedFormat}`;
+  return { blob: new Blob([bytes], { type: mimeType }), filename };
 }
 
 export function getAdminTraffic({ period = '7d', startDate, endDate } = {}) {

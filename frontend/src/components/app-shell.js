@@ -6,7 +6,6 @@ import { usePathname } from 'next/navigation';
 import { MapPin, Clock, Info, ExternalLink } from 'lucide-react';
 
 import SiteHeader from '@/components/site-header';
-import AssistantWidget from '@/components/assistant-widget';
 
 export default function AppShell({ children }) {
   const pathname = usePathname() || '';
@@ -24,7 +23,7 @@ export default function AppShell({ children }) {
 
   if (isWorkspaceRoute) {
     return (
-      <div className="min-h-screen bg-[#F4F5F2] text-[#17191B]">
+      <div className="min-h-screen bg-[#F4F5F2] text-[#17191B]" suppressHydrationWarning>
         {children}
       </div>
     );
@@ -173,9 +172,6 @@ export default function AppShell({ children }) {
           </footer>
         </div>
       </div>
-
-      {/* Floating AI Assistant Widget */}
-      <AssistantWidget />
     </>
   );
 }

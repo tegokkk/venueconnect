@@ -12,12 +12,10 @@ import {
   CheckCircle2,
   AlertCircle,
   HelpCircle,
-  ChevronRight,
-  Sparkles
+  ChevronRight
 } from 'lucide-react';
 
 import { Button } from '@/components/ui/button';
-import OpenAssistantButton from '@/components/open-assistant-button';
 
 export const metadata = {
   title: 'Prosedur Peminjaman & Penyewaan Gedung | VenueConnect Polinela',
@@ -335,21 +333,23 @@ export default function ProsedurPage() {
         <div className="flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
           <div className="space-y-2 max-w-2xl">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/90">
-              <Sparkles size={13} className="text-[#86efac]" />
-              <span>Butuh Bantuan Lebih Cepat?</span>
+              <Building2 size={13} className="text-[#86efac]" aria-hidden="true" />
+              <span>Mulai Pengajuan Sekarang</span>
             </span>
             <h2 className="font-serif text-2xl font-bold sm:text-3xl text-white">
-              Konsultasikan Kegiatan Anda dengan Asisten AI
+              Siap Mengajukan Penggunaan Gedung?
             </h2>
             <p className="text-sm text-white/80 leading-relaxed">
-              Tanyakan ketersediaan kapasitas gedung, rincian fasilitas penunjang, atau estimasi tarif sewa dalam bahasa sehari-hari.
+              Jelajahi katalog gedung untuk melihat kapasitas, fasilitas, dan syarat layanan, atau periksa kalender ketersediaan jadwal (WIB).
             </p>
           </div>
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full lg:w-auto">
-            <OpenAssistantButton className="min-h-11 w-full sm:w-auto justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#17191B] shadow-xs transition-colors hover:bg-[#F4F5F2]">
-              <Sparkles size={15} className="text-[#245C4D]" aria-hidden="true" />
-              <span>Tanya Asisten AI Sekarang</span>
-            </OpenAssistantButton>
+            <Link href="/gedung" className="w-full sm:w-auto">
+              <Button className="min-h-11 w-full sm:w-auto justify-center gap-2 rounded-full bg-white px-5 py-2.5 text-sm font-semibold text-[#17191B] shadow-xs transition-colors hover:bg-[#F4F5F2]">
+                <span>Jelajahi Katalog Gedung</span>
+                <ArrowRight size={15} aria-hidden="true" />
+              </Button>
+            </Link>
             <Link href="/jadwal" className="w-full sm:w-auto">
               <Button variant="outline" className="min-h-11 w-full sm:w-auto rounded-full border-white/25 bg-transparent px-5 py-2.5 text-sm font-semibold text-white hover:bg-white/10 hover:text-white">
                 Lihat Kalender Ketersediaan

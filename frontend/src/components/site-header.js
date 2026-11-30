@@ -17,6 +17,7 @@ import {
 
 import NotificationNavLink from '@/components/notification-nav-link';
 import { Button } from '@/components/ui/button';
+import { SlideTabs } from '@/components/ui/slide-tabs';
 import { getCurrentUser } from '@/lib/api-client';
 import { authClient } from '@/lib/auth-client';
 import { useSignOut } from '@/hooks/use-sign-out';
@@ -94,30 +95,17 @@ export default function SiteHeader() {
           </span>
         </Link>
 
-        {/* Center: Clean Editorial Pill Navigation */}
-        <nav aria-label="Navigasi Utama" className="hidden items-center gap-1 lg:flex">
-          {NAV_LINKS.map((link) => {
-            const isActive =
+        {/* Center: SlideTabs Pill Navigation */}
+        <nav aria-label="Navigasi Utama" className="hidden items-center lg:flex">
+          <SlideTabs
+            items={NAV_LINKS}
+            activeIndex={NAV_LINKS.findIndex((link) =>
               link.href === '/'
                 ? pathname === '/'
-                : !link.href.startsWith('/#') && pathname.startsWith(link.href);
-
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                onClick={() => setMobileMenuOpen(false)}
-                aria-current={isActive ? 'page' : undefined}
-                className={`inline-flex h-9 shrink-0 items-center whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors ${
-                  isActive
-                    ? 'bg-[#17191B] text-white font-semibold'
-                    : 'text-[#17191B] hover:bg-[#F4F5F2]'
-                }`}
-              >
-                <span>{link.label}</span>
-              </Link>
-            );
-          })}
+                : !link.href.startsWith('/#') && pathname.startsWith(link.href)
+            )}
+            onSelect={() => setMobileMenuOpen(false)}
+          />
         </nav>
 
         {/* Right: Minimal Action Icons + Primary Account CTA */}

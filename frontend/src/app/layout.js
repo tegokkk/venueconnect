@@ -1,4 +1,4 @@
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import { Suspense } from 'react';
 
 import AppShell from '@/components/app-shell';
@@ -9,7 +9,12 @@ import '@fullcalendar/react/themes/classic/palette.css';
 import '@fullcalendar/react/themes/classic/theme.css';
 import './globals.css';
 
-const inter = Inter({ subsets: ['latin'] });
+const inter = localFont({
+  src: './fonts/inter-latin.woff2',
+  weight: '100 900',
+  style: 'normal',
+  display: 'swap',
+});
 
 export const metadata = {
   title: {
@@ -21,8 +26,8 @@ export const metadata = {
 
 export default function RootLayout({ children }) {
   return (
-    <html lang="id" data-scroll-behavior="smooth" className="scroll-smooth">
-      <body className={`${inter.className} bg-[#F4F5F2] text-[#17191B]`}>
+    <html lang="id" data-scroll-behavior="smooth" className="scroll-smooth" suppressHydrationWarning>
+      <body className={`${inter.className} bg-[#F4F5F2] text-[#17191B]`} suppressHydrationWarning>
         {/* Skip to Content for Accessibility */}
         <a
           href="#main-content"

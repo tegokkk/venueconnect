@@ -196,6 +196,271 @@ export class BookingService {
     };
   }
 
+  async getAdminBookingAnalytics(actor, options = {}, now = new Date()) {
+    const context = await getOperatorAccessContext(prisma, actor);
+    const rawPeriod = String(options.period || 'week').toLowerCase().trim();
+    const periodMap = {
+      week: 'week',
+      perminggu: 'week',
+      month: 'month',
+      perbulan: 'month',
+      year: 'year',
+      pertahun: 'year'
+    };
+    const period = periodMap[rawPeriod];
+    if (!period) {
+      throw new ValidationError('Periode diagram tidak valid. Pilih Perminggu, Perbulan, atau Pertahun.');
+    }
+
+    const rawBuildingId = options.buildingId && options.buildingId !== 'ALL'
+      ? String(options.buildingId).trim()
+      : '';
+    if (rawBuildingId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(rawBuildingId)) {
+      throw new ValidationError('Filter gedung tidak valid.');
+    }
+
+    const buildings = await prisma.building.findMany({
+      where: { AND: [context.buildingScope, { isActive: true }] },
+      orderBy: [{ internalLoanEnabled: 'desc' }, { name: 'asc' }],
+      select: {
+        id: true,
+        name: true,
+        slug: true,
+        internalLoanEnabled: true,
+        publicRentalEnabled: true
+      }
+    });
+
+    const selectedBuilding = rawBuildingId
+      ? buildings.find((b) => b.id === rawBuildingId) || null
+      : null;
+    if (rawBuildingId && !selectedBuilding) {
+      throw new NotFoundError('Gedung tidak ditemukan atau di luar cakupan akses Anda.');
+    }
+
+    const wibOffsetMs = 7 * 60 * 60 * 1000;
+    const wibNow = new Date(now.getTime() + wibOffsetMs);
+    const currentYear = wibNow.getUTCFullYear();
+    const currentMonth = wibNow.getUTCMonth();
+    const currentDate = wibNow.getUTCDate();
+    const wibMidnightToUtc = (year, month, day = 1) =>
+      new Date(Date.UTC(year, month, day, 0, 0, 0, 0) - wibOffsetMs);
+
+    const monthShortNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const monthFullNames = [
+      'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+      'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+    ];
+
+    const buckets = [];
+    let periodLabel = '';
+
+    if (period === 'week') {
+      const dayOfWeek = wibNow.getUTCDay();
+      const diffToMonday = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
+      for (let i = 7; i >= 0; i -= 1) {
+        const start = wibMidnightToUtc(currentYear, currentMonth, currentDate + diffToMonday - i * 7);
+        const end = wibMidnightToUtc(currentYear, currentMonth, currentDate + diffToMonday - (i - 1) * 7);
+        const startWib = new Date(start.getTime() + wibOffsetMs);
+        const endInclusiveWib = new Date(end.getTime() - 1000 + wibOffsetMs);
+        const sDay = startWib.getUTCDate();
+        const sMonth = startWib.getUTCMonth();
+        const eDay = endInclusiveWib.getUTCDate();
+        const eMonth = endInclusiveWib.getUTCMonth();
+        const eYear = endInclusiveWib.getUTCFullYear();
+        const sameMonth = sMonth === eMonth;
+        const shortLabel = sameMonth
+          ? `${sDay}–${eDay} ${monthShortNames[eMonth]}`
+          : `${sDay} ${monthShortNames[sMonth]}–${eDay} ${monthShortNames[eMonth]}`;
+        const fullLabel = sameMonth
+          ? `${sDay} – ${eDay} ${monthFullNames[eMonth]} ${eYear}`
+          : `${sDay} ${monthShortNames[sMonth]} – ${eDay} ${monthShortNames[eMonth]} ${eYear}`;
+        buckets.push({
+          key: start.toISOString().slice(0, 10),
+          shortLabel,
+          fullLabel,
+          start,
+          end
+        });
+      }
+      periodLabel = `${buckets[0].shortLabel} – ${buckets[buckets.length - 1].fullLabel}`;
+    } else if (period === 'month') {
+      for (let m = 0; m < 12; m += 1) {
+        const start = wibMidnightToUtc(currentYear, m, 1);
+        const end = wibMidnightToUtc(currentYear, m + 1, 1);
+        buckets.push({
+          key: `${currentYear}-${String(m + 1).padStart(2, '0')}`,
+          shortLabel: monthShortNames[m],
+          fullLabel: `${monthFullNames[m]} ${currentYear}`,
+          start,
+          end
+        });
+      }
+      periodLabel = `Januari – Desember ${currentYear}`;
+    } else {
+      const startYear = currentYear - 4;
+      for (let y = startYear; y <= currentYear; y += 1) {
+        const start = wibMidnightToUtc(y, 0, 1);
+        const end = wibMidnightToUtc(y + 1, 0, 1);
+        buckets.push({
+          key: String(y),
+          shortLabel: String(y),
+          fullLabel: `Tahun ${y}`,
+          start,
+          end
+        });
+      }
+      periodLabel = `Tahun ${startYear} – ${currentYear}`;
+    }
+
+    const rangeStart = buckets[0].start;
+    const rangeEnd = buckets[buckets.length - 1].end;
+
+    const includeDetails = Boolean(options.includeDetails);
+
+    const allPeriodBookings = await prisma.booking.findMany({
+      where: {
+        AND: [
+          context.scope,
+          {
+            status: { not: 'DRAFT' },
+            createdAt: { gte: rangeStart, lt: rangeEnd }
+          }
+        ]
+      },
+      orderBy: includeDetails ? [{ createdAt: 'desc' }, { id: 'desc' }] : undefined,
+      select: {
+        id: true,
+        buildingId: true,
+        requesterId: true,
+        bookingType: true,
+        applicantCategory: true,
+        status: true,
+        createdAt: true,
+        ...(includeDetails
+          ? {
+              publicReference: true,
+              eventName: true,
+              startsAt: true,
+              endsAt: true,
+              attendeeCount: true,
+              building: { select: { id: true, name: true, slug: true } },
+              requester: { select: { id: true, name: true, email: true, phone: true } }
+            }
+          : {})
+      }
+    });
+
+    const filteredBookings = rawBuildingId
+      ? allPeriodBookings.filter((b) => b.buildingId === rawBuildingId)
+      : allPeriodBookings;
+
+    const series = buckets.map((bucket) => {
+      const startMs = bucket.start.getTime();
+      const endMs = bucket.end.getTime();
+      const inBucket = filteredBookings.filter((b) => {
+        const t = new Date(b.createdAt).getTime();
+        return t >= startMs && t < endMs;
+      });
+      const requesters = new Set(inBucket.map((b) => b.requesterId));
+      let internalCount = 0;
+      let rentalCount = 0;
+      let confirmedCount = 0;
+      for (const b of inBucket) {
+        if (b.bookingType === 'INTERNAL') internalCount += 1;
+        else if (b.bookingType === 'RENTAL') rentalCount += 1;
+        if (b.status === 'CONFIRMED' || b.status === 'COMPLETED') confirmedCount += 1;
+      }
+      return {
+        key: bucket.key,
+        shortLabel: bucket.shortLabel,
+        fullLabel: bucket.fullLabel,
+        start: bucket.start.toISOString(),
+        end: bucket.end.toISOString(),
+        count: inBucket.length,
+        internalCount,
+        rentalCount,
+        confirmedCount,
+        uniqueRequesters: requesters.size
+      };
+    });
+
+    const totalAllBuildings = allPeriodBookings.length;
+    const byBuilding = buildings
+      .map((building) => {
+        const rows = allPeriodBookings.filter((b) => b.buildingId === building.id);
+        const requesters = new Set(rows.map((b) => b.requesterId));
+        let internalCount = 0;
+        let rentalCount = 0;
+        let confirmedCount = 0;
+        for (const b of rows) {
+          if (b.bookingType === 'INTERNAL') internalCount += 1;
+          else if (b.bookingType === 'RENTAL') rentalCount += 1;
+          if (b.status === 'CONFIRMED' || b.status === 'COMPLETED') confirmedCount += 1;
+        }
+        return {
+          buildingId: building.id,
+          name: building.name,
+          slug: building.slug,
+          internalLoanEnabled: building.internalLoanEnabled,
+          publicRentalEnabled: building.publicRentalEnabled,
+          count: rows.length,
+          internalCount,
+          rentalCount,
+          confirmedCount,
+          uniqueRequesters: requesters.size,
+          percentage: totalAllBuildings > 0 ? Math.round((rows.length / totalAllBuildings) * 1000) / 10 : 0
+        };
+      })
+      .sort((a, b) => b.count - a.count || Number(b.internalLoanEnabled) - Number(a.internalLoanEnabled) || a.name.localeCompare(b.name));
+
+    const totalRequesters = new Set(filteredBookings.map((b) => b.requesterId));
+    let totalInternal = 0;
+    let totalRental = 0;
+    let totalConfirmed = 0;
+    let totalPending = 0;
+    const byCategory = { MAHASISWA: 0, DOSEN_PEGAWAI: 0, UMUM: 0 };
+
+    for (const b of filteredBookings) {
+      if (b.bookingType === 'INTERNAL') totalInternal += 1;
+      else if (b.bookingType === 'RENTAL') totalRental += 1;
+      if (b.status === 'CONFIRMED' || b.status === 'COMPLETED') {
+        totalConfirmed += 1;
+      } else if (['SUBMITTED', 'UNDER_REVIEW', 'REVISION_REQUESTED', 'AWAITING_APPROVAL', 'AWAITING_PAYMENT'].includes(b.status)) {
+        totalPending += 1;
+      }
+      if (b.applicantCategory && Object.hasOwn(byCategory, b.applicantCategory)) {
+        byCategory[b.applicantCategory] += 1;
+      }
+    }
+
+    return {
+      generatedAt: now.toISOString(),
+      period,
+      periodLabel,
+      buildingId: rawBuildingId || 'ALL',
+      selectedBuilding,
+      range: {
+        start: rangeStart.toISOString(),
+        end: rangeEnd.toISOString(),
+        timeZone: 'Asia/Jakarta'
+      },
+      totals: {
+        totalBookings: filteredBookings.length,
+        internalCount: totalInternal,
+        rentalCount: totalRental,
+        uniqueRequesters: totalRequesters.size,
+        confirmedCount: totalConfirmed,
+        pendingCount: totalPending,
+        byCategory
+      },
+      series,
+      byBuilding,
+      buildings,
+      ...(includeDetails ? { bookings: filteredBookings } : {})
+    };
+  }
+
   async getAdminBookings(page = 1, pageSize = 20, options = {}, actor) {
     const context = await getOperatorAccessContext(prisma, actor);
     const filterOptions = typeof options === 'string' ? { status: options } : options;

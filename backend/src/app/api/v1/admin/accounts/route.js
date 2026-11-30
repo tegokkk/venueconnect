@@ -19,20 +19,39 @@ const authorizationSchema = z.object({
 function accountDto(user) {
   return {
     id: user.id, name: user.name, email: user.email,
+    phone: user.phone ?? null,
     emailVerified: user.emailVerified, isActive: user.isActive,
     userType: user.userType, accountCategory: user.accountCategory,
-    roles: user.roles.map(({ role }) => role.name)
+    operatorUnit: user.operatorUnit ?? null,
+    roles: user.roles.map(({ role }) => role.name),
+    assignmentCount: user._count?.buildingAssignments ?? 0
   };
 }
 
 export async function GET(request) {
   try {
     await resolveSession(request, ['ADMIN']);
-    const email = institutionalEmail.safeParse(new URL(request.url).searchParams.get('email'));
+    const { searchParams } = new URL(request.url);
+    const rawEmail = searchParams.get('email');
+    if (searchParams.get('list') === '1' || rawEmail === null) {
+      const users = await prisma.user.findMany({
+        orderBy: [{ isActive: 'desc' }, { userType: 'asc' }, { name: 'asc' }],
+        take: 300,
+        include: {
+          roles: { include: { role: true } },
+          _count: { select: { buildingAssignments: true } }
+        }
+      });
+      return successResponse(users.map(accountDto));
+    }
+    const email = institutionalEmail.safeParse(rawEmail);
     if (!email.success) throw new ValidationError('Enter a valid Polinela email');
     const user = await prisma.user.findUnique({
       where: { email: email.data },
-      include: { roles: { include: { role: true } } }
+      include: {
+        roles: { include: { role: true } },
+        _count: { select: { buildingAssignments: true } }
+      }
     });
     return successResponse(user ? accountDto(user) : null);
   } catch (error) {

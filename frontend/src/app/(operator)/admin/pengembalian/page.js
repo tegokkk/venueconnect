@@ -1,6 +1,8 @@
 import UsagePanel from '../gedung/usage-panel';
 import UsageHistoryPanel from '../gedung/usage-history-panel';
 
+export const instant = false;
+
 export const metadata = {
   title: 'Pengembalian & Penyelesaian Ruang | Panel Administrasi Polinela',
 };

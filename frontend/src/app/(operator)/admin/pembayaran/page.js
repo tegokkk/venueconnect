@@ -1,5 +1,7 @@
 import PaymentPanel from './payment-panel';
 
+export const instant = false;
+
 export const metadata = {
   title: 'Verifikasi Pembayaran Sewa | Ruang Kerja Operator',
 };

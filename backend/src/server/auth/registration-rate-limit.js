@@ -1,11 +1,17 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isIP } from 'node:net';
 import { prisma } from '@/server/db/prisma';
-import { getAssistantClientKey } from '@/server/ai/assistant-guard';
+
+function getClientIpKey(request) {
+  const raw = request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+    request.headers.get('x-real-ip')?.trim() || '';
+  return raw.length <= 45 && isIP(raw) ? raw : 'unknown';
+}
 
 export async function limitRegistration(request) {
   const now = Date.now();
   const windowMs = 3_600_000;
-  const client = createHash('sha256').update('registration:' + getAssistantClientKey(request)).digest('hex');
+  const client = createHash('sha256').update('registration:' + getClientIpKey(request)).digest('hex');
   const buckets = [
     { key: 'registration:client:' + client, max: process.env.NODE_ENV === 'production' ? 5 : 100 },
     { key: 'registration:global', max: 500 }

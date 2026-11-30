@@ -7,7 +7,6 @@ import {
   MapPin,
   ArrowRight,
   ArrowUpRight,
-  Sparkles,
   Building,
   RotateCcw,
   CheckCircle2,
@@ -17,7 +16,6 @@ import {
 import { getBuildings, getAvailability } from '@/lib/api-client';
 import { formatCurrencyAmount } from '@/lib/currency-format';
 import BuildingPhoto from '@/components/building-photo';
-import OpenAssistantButton from '@/components/open-assistant-button';
 import AvailabilityCalendar from './jadwal/availability-calendar';
 import { Button } from '@/components/ui/button';
 
@@ -574,8 +572,8 @@ export default async function HomePage({ searchParams }) {
                 href: '/jadwal'
               },
               {
-                label: 'Panduan & Tanya Asisten AI',
-                meta: 'Bantuan prosedur & berkas',
+                label: 'Panduan & Pusat Bantuan',
+                meta: 'Prosedur, FAQ & syarat berkas',
                 href: '/bantuan'
               }
             ].map((box) => (
@@ -658,10 +656,13 @@ export default async function HomePage({ searchParams }) {
                 >
                   Alur Peminjaman yang Transparan &amp; Terdokumentasi
                 </h2>
-                <OpenAssistantButton className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#17191B] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#245C4D]">
-                  <Sparkles size={14} className="text-[#86efac]" aria-hidden="true" />
-                  <span>Tanya Asisten AI</span>
-                </OpenAssistantButton>
+                <Link
+                  href="/bantuan"
+                  className="inline-flex min-h-11 items-center gap-2 rounded-full bg-[#17191B] px-5 py-2.5 text-xs font-semibold text-white transition-colors hover:bg-[#245C4D]"
+                >
+                  <span>Panduan &amp; FAQ</span>
+                  <ArrowUpRight size={14} aria-hidden="true" />
+                </Link>
               </div>
 
               {/* 3 stat pillars */}
