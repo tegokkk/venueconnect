@@ -36,14 +36,16 @@
 2. [Fitur Unggulan](#fitur-unggulan)
 3. [Arsitektur & Diagram Alur](#arsitektur--diagram-alur)
 4. [Peran Pengguna (RBAC)](#peran-pengguna-rbac)
-5. [Struktur Repositori](#struktur-repositori)
-6. [Panduan Instalasi & Menjalankan Lokal](#panduan-instalasi--menjalankan-lokal)
-7. [Variabel Lingkungan (Environment Variables)](#variabel-lingkungan-environment-variables)
-8. [Panduan Deployment (VPS Ubuntu + Nginx + PM2 + SSL)](#panduan-deployment-vps-ubuntu--nginx--pm2--ssl)
-9. [Keamanan & Privasi](#keamanan--privasi)
-10. [Daftar Perintah (Commands)](#daftar-perintah-commands)
-11. [Pembaruan Terbaru](#pembaruan-terbaru)
-12. [Lisensi & Kontributor](#lisensi--kontributor)
+5. [Katalog 15 Gedung & Fasilitas Kampus](#katalog-15-gedung--fasilitas-kampus)
+6. [Ringkasan Endpoint API Utama](#ringkasan-endpoint-api-utama)
+7. [Struktur Repositori](#struktur-repositori)
+8. [Panduan Instalasi & Menjalankan Lokal](#panduan-instalasi--menjalankan-lokal)
+9. [Variabel Lingkungan (Environment Variables)](#variabel-lingkungan-environment-variables)
+10. [Panduan Deployment (VPS Ubuntu + Nginx + PM2 + SSL)](#panduan-deployment-vps-ubuntu--nginx--pm2--ssl)
+11. [Keamanan & Privasi](#keamanan--privasi)
+12. [Daftar Perintah (Commands)](#daftar-perintah-commands)
+13. [Pembaruan Terbaru](#pembaruan-terbaru)
+14. [Lisensi & Kontributor](#lisensi--kontributor)
 
 ---
 
@@ -129,6 +131,51 @@ flowchart LR
 | **Pemohon (Member)** | `MEMBER` | `MAHASISWA`, `DOSEN_PEGAWAI`, `UMUM` | `/dashboard`, `/pengajuan/baru` | Cek ketersediaan jadwal, buat pengajuan, unggah dokumen/bukti bayar, pantau status |
 
 > Daftar akun pengujian lokal tersedia di [AKUN_LOGIN_VENUECONNECT.md](./AKUN_LOGIN_VENUECONNECT.md). Untuk lingkungan produksi, pastikan selalu mengganti kata sandi bawaan atau memprovision akun admin melalui `npm run admin:provision`.
+
+---
+
+## Katalog 15 Gedung & Fasilitas Kampus
+
+Seluruh 15 gedung dan ruang resmi Politeknik Negeri Lampung telah terdata di dalam katalog sistem dengan slug unik, fasilitas, ketentuan pemakaian, serta dukungan tarif BLU:
+
+| Kategori | Nama Gedung / Ruang | Slug API |
+| :--- | :--- | :--- |
+| **Gedung Utama & Serbaguna** | Gedung GSG | `gedung-gsg` |
+| | Gedung Sakura | `gedung-sakura` |
+| | Gedung CB | `gedung-cb` |
+| | Gedung QB | `gedung-qb` |
+| **Ruang Seminar & Sidang** | Ruang Sidang Utama | `ruang-sidang-utama` |
+| | Ruang Seminar Gedung Q | `ruang-seminar-gedung-q` |
+| | Ruang Seminar Gedung S | `ruang-seminar-gedung-s` |
+| **Ruang Rapat** | Ruang Rapat Gedung A (kapasitas 20) | `ruang-rapat-gedung-a` |
+| | Ruang Rapat Gedung H (kapasitas 50) | `ruang-rapat-gedung-h` |
+| | Ruang Rapat Gedung KHD (kapasitas 20) | `ruang-rapat-gedung-khd` |
+| | Ruang Rapat Gedung Seroja (kapasitas 20) | `ruang-rapat-gedung-seroja` |
+| **Laboratorium & Ruang Kelas** | Laboratorium Komputer | `laboratorium-komputer` |
+| | Laboratorium Teknologi Hasil Pertanian | `laboratorium-teknologi-hasil-pertanian` |
+| | Smartroom Class | `smartroom-class` |
+| | Ruang Kelas Biasa | `ruang-kelas-biasa` |
+
+---
+
+## Ringkasan Endpoint API Utama
+
+| Kelompok | Method & Endpoint | Deskripsi |
+| :--- | :--- | :--- |
+| **Autentikasi** | `POST /api/auth/sign-in/email` | Login pengguna (Better Auth session cookie) |
+| | `GET /api/v1/me` | Profil, role aktif, dan kategori akun pengguna login |
+| **Publik & Katalog** | `GET /api/v1/buildings` | Daftar seluruh gedung aktif beserta fasilitas & tarif |
+| | `GET /api/v1/buildings/:slug/availability` | Cek ketersediaan jadwal & blokir pemeliharaan gedung |
+| | `GET /api/v1/buildings/:slug/quote` | Estimasi tarif sewa resmi BLU berdasarkan durasi |
+| | `GET /api/v1/service-info` | Informasi kontak layanan, rekening BLU, & ketentuan |
+| **Pemohon (Member)** | `POST /api/v1/bookings` | Membuat pengajuan peminjaman internal / sewa eksternal |
+| | `POST /api/v1/bookings/:id/documents` | Unggah proposal PDF / dokumen pendukung (maks. 5 MB) |
+| | `POST /api/v1/bookings/:id/payment-proof` | Unggah bukti transfer pembayaran sewa BLU |
+| **Admin & Approver** | `GET /api/v1/admin/bookings/summary` | Ringkasan operasional & data grafik analitik (`?mode=analytics`) |
+| | `GET /api/v1/admin/bookings/recap` | Ekspor rekap transaksi format **PDF** dan **Excel (`.xlsx`)** |
+| | `GET /api/v1/admin/accounts?list=1` | Daftar akun pemegang kunci & operator untuk penugasan gedung |
+| **BLU & Petugas** | `POST /api/v1/payments/:id/verify` / `reject` | Verifikasi atau penolakan bukti bayar oleh BLU |
+| | `POST /api/v1/bookings/:id/checkin` / `checkout` | Pencatatan serah-terima & pengembalian kunci oleh Penjaga Gedung |
 
 ---
 
@@ -296,6 +343,10 @@ Arsitektur produksi aktif saat ini berjalan pada satu VPS Ubuntu (**PostgreSQL +
 - **Penugasan Pemegang Kunci (`/admin/penugasan`)**: Penambahan dropdown pemilihan akun pemegang kunci serta pemisahan tampilan 2 tab (*Penugasan Gedung* & *Akun Tersedia*).
 - **Penyederhanaan Antarmuka**: Penghapusan modul asisten chatbot untuk fokus pada alur informasi terstruktur yang cepat, ringan, dan bebas biaya API eksternal.
 - **Stabilitas & Audit Keamanan**: Zero vulnerabilities (`npm audit`), pembersihan data dummy pengujian, dan perbaikan Next.js 16 rendering boundaries.
+
+#### Pratinjau Tampilan Terbaru
+
+![Landing VenueConnect Polinela](docs/screenshots/landing-venueconnect.jpg)
 
 ---
 
