@@ -1,0 +1,96 @@
+name: Deploy to VPS
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy VenueConnect to Production VPS
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate required secrets
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          if [ -z "$VPS_HOST" ] || [ -z "$VPS_USER" ] || [ -z "$VPS_SSH_KEY" ]; then
+            echo "::error::Missing required GitHub Secrets: VPS_HOST, VPS_USER, and VPS_SSH_KEY must be configured."
+            exit 1
+          fi
+
+      - name: Setup SSH key
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          chmod 600 ~/.ssh/id_deploy
+          ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Pull, build, and restart services on VPS
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USER: ${{ secrets.VPS_USER }}
+          VPS_PORT: ${{ secrets.VPS_PORT || '22' }}
+          VPS_APP_DIR: ${{ secrets.VPS_APP_DIR || '/var/www/venueconnect' }}
+        run: |
+          ssh -i ~/.ssh/id_deploy -p "$VPS_PORT" -o BatchMode=yes "${VPS_USER}@${VPS_HOST}" bash -s -- "$VPS_APP_DIR" << 'EOF'
+          set -euo pipefail
+
+          APP_DIR="${1:-/var/www/venueconnect}"
+
+          # Ensure Node.js / NVM / PM2 are available in non-interactive shells
+          export NVM_DIR="$HOME/.nvm"
+          if [ -s "$NVM_DIR/nvm.sh" ]; then
+            # shellcheck disable=SC1090
+            . "$NVM_DIR/nvm.sh"
+          fi
+          export PATH="/usr/local/bin:$HOME/.local/bin:$PATH"
+
+          echo "==> Deploying VenueConnect in ${APP_DIR}"
+          cd "$APP_DIR"
+
+          echo "==> Pulling latest main branch"
+          git fetch origin main
+          git checkout main
+          git pull --ff-only origin main
+
+          echo "==> Installing dependencies & building backend"
+          cd "${APP_DIR}/backend"
+          npm ci
+          npm run db:generate
+          npm run db:deploy
+          npm run build
+
+          echo "==> Installing dependencies & building frontend"
+          cd "${APP_DIR}/frontend"
+          npm ci
+          npm run build
+
+          echo "==> Restarting PM2 processes"
+          cd "$APP_DIR"
+          if [ -f "${APP_DIR}/ecosystem.config.cjs" ]; then
+            pm2 startOrReload "${APP_DIR}/ecosystem.config.cjs" --update-env
+          else
+            pm2 restart all --update-env
+          fi
+          pm2 save
+          pm2 status
+
+          echo "==> Deployment complete!"
+          EOF
