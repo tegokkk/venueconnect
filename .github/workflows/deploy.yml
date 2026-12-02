@@ -37,8 +37,12 @@ jobs:
         run: |
           mkdir -p ~/.ssh
           chmod 700 ~/.ssh
-          printf '%s\n' "$VPS_SSH_KEY" > ~/.ssh/id_deploy
+          printf '%s\n' "$VPS_SSH_KEY" | tr -d '\r' > ~/.ssh/id_deploy
           chmod 600 ~/.ssh/id_deploy
+          if ! ssh-keygen -y -f ~/.ssh/id_deploy > /dev/null 2>&1; then
+            echo "::error::VPS_SSH_KEY tidak valid (error in libcrypto). Pastikan Anda menyalin PRIVATE KEY penuh dari 'cat ~/.ssh/github_deploy' (mulai '-----BEGIN OPENSSH PRIVATE KEY-----' sampai '-----END OPENSSH PRIVATE KEY-----'), bukan file .pub."
+            exit 1
+          fi
           ssh-keyscan -p "$VPS_PORT" -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null
           chmod 644 ~/.ssh/known_hosts
 
