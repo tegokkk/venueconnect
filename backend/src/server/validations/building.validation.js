@@ -9,13 +9,19 @@ const catalogFiltersSchema = z.object({
   minCapacity: z.coerce.number().int().min(1).max(2_147_483_647).optional()
 });
 
+function emptyToUndefined(value) {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed === '' ? undefined : trimmed;
+}
+
 export function parseBuildingCatalogFilters(searchParams) {
   const parsed = catalogFiltersSchema.safeParse({
-    q: searchParams.get('q') ?? undefined,
-    facility: searchParams.get('facility') ?? undefined,
+    q: emptyToUndefined(searchParams.get('q')),
+    facility: emptyToUndefined(searchParams.get('facility')),
     facilityIds: searchParams.getAll('facilityIds').filter(Boolean),
-    purpose: searchParams.get('purpose') ?? undefined,
-    minCapacity: searchParams.get('minCapacity') ?? undefined
+    purpose: emptyToUndefined(searchParams.get('purpose')),
+    minCapacity: emptyToUndefined(searchParams.get('minCapacity'))
   });
 
   if (!parsed.success) {

@@ -23,32 +23,61 @@ export class BuildingService {
       where.internalLoanEnabled = filters.internalLoanEnabled;
     }
 
+    const andConditions = [];
+
     if (filters.q) {
-      where.OR = [
-        { name: { contains: filters.q, mode: 'insensitive' } },
-        { location: { contains: filters.q, mode: 'insensitive' } }
-      ];
+      andConditions.push({
+        OR: [
+          { name: { contains: filters.q, mode: 'insensitive' } },
+          { location: { contains: filters.q, mode: 'insensitive' } },
+          { description: { contains: filters.q, mode: 'insensitive' } },
+          { slug: { contains: filters.q, mode: 'insensitive' } }
+        ]
+      });
     }
 
     if (filters.facility) {
-      where.facilities = {
-        some: {
-          facility: { name: { contains: filters.facility, mode: 'insensitive' } }
-        }
-      };
+      andConditions.push({
+        OR: [
+          {
+            facilities: {
+              some: {
+                facility: { name: { contains: filters.facility, mode: 'insensitive' } }
+              }
+            }
+          },
+          { description: { contains: filters.facility, mode: 'insensitive' } },
+          {
+            rates: {
+              some: {
+                isActive: true,
+                name: { contains: filters.facility, mode: 'insensitive' }
+              }
+            }
+          }
+        ]
+      });
     }
 
     if (filters.facilityIds?.length) {
-      where.AND = [
-        ...(where.AND ?? []),
+      andConditions.push(
         ...filters.facilityIds.map((facilityId) => ({
           facilities: { some: { facilityId } }
         }))
-      ];
+      );
     }
 
     if (filters.minCapacity !== undefined) {
-      where.capacity = { gte: filters.minCapacity };
+      andConditions.push({
+        OR: [
+          { capacity: { gte: filters.minCapacity } },
+          { capacity: null }
+        ]
+      });
+    }
+
+    if (andConditions.length > 0) {
+      where.AND = andConditions;
     }
 
     const [data, total] = await Promise.all([

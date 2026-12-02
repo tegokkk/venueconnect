@@ -77,24 +77,26 @@ export default async function BuildingCatalog({ searchParams }) {
     if (filters.tanggal) {
       const selectedDate = new Date(`${filters.tanggal}T00:00:00+07:00`);
       const nextDate = new Date(`${filters.tanggal}T23:59:59.999+07:00`);
-      const availabilityResults = await Promise.allSettled(
-        response.data.map((building) =>
-          getAvailability({
-            buildingId: building.id,
-            startDate: selectedDate.toISOString(),
-            endDate: nextDate.toISOString()
-          })
-        )
-      );
+      if (!Number.isNaN(selectedDate.getTime()) && !Number.isNaN(nextDate.getTime())) {
+        const availabilityResults = await Promise.allSettled(
+          response.data.map((building) =>
+            getAvailability({
+              buildingId: building.id,
+              startDate: selectedDate.toISOString(),
+              endDate: nextDate.toISOString()
+            })
+          )
+        );
 
-      filteredBuildings = response.data.filter((building, index) => {
-        const item = availabilityResults[index];
-        if (item.status !== 'fulfilled' || !item.value.success) {
-          return true;
-        }
-        const unavailable = item.value.data?.unavailableSlots ?? [];
-        return unavailable.length === 0;
-      });
+        filteredBuildings = response.data.filter((building, index) => {
+          const item = availabilityResults[index];
+          if (item.status !== 'fulfilled' || !item.value.success) {
+            return true;
+          }
+          const unavailable = item.value.data?.unavailableSlots ?? [];
+          return unavailable.length === 0;
+        });
+      }
     }
 
     data = { ...response, data: filteredBuildings };
