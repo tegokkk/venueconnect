@@ -30,10 +30,15 @@ import { STATUS_LABELS } from '@/lib/booking-constants';
 export default function AdminDashboardContent() {
   const [radarTab, setRadarTab] = useState('ACTIVITY');
 
-  const { data: mePayload } = useSWR('admin-dashboard-me', getCurrentUser, {
+  const {
+    data: mePayload,
+    isLoading: meLoading,
+    error: meError
+  } = useSWR('admin-dashboard-me', getCurrentUser, {
     shouldRetryOnError: false,
     revalidateOnFocus: false
   });
+  const roleLoading = meLoading || (!mePayload && !meError);
   const userRoles = Array.isArray(mePayload?.data?.roles) ? mePayload.data.roles : [];
   const isAdmin = userRoles.includes('ADMIN');
   const isBlu = !isAdmin && userRoles.includes('PAYMENT_VERIFIER');
@@ -238,6 +243,34 @@ export default function AdminDashboardContent() {
             iconTone: 'bg-[#E8F2EE] text-[#173B32] border-[#C8D9D3]'
           }
         ];
+
+  if (roleLoading) {
+    return (
+      <div className="space-y-4" role="status" aria-label="Memuat ringkasan panel pengelola">
+        <section className="rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:px-5 sm:py-3.5">
+          <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-2">
+              <div className="h-6 w-56 animate-pulse rounded-md bg-[#E8ECE8]" />
+              <div className="h-5 w-24 animate-pulse rounded-md bg-[#F4F5F2]" />
+            </div>
+            <div className="flex items-center gap-1.5">
+              <div className="h-8 w-28 animate-pulse rounded-lg bg-[#E8F2EE]" />
+              <div className="h-8 w-24 animate-pulse rounded-lg bg-[#F4F5F2]" />
+              <div className="h-8 w-24 animate-pulse rounded-lg bg-[#F4F5F2]" />
+            </div>
+          </div>
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+            {Array.from({ length: 6 }).map((_, idx) => (
+              <div
+                key={idx}
+                className="h-20 animate-pulse rounded-xl border border-[#D9DFD9] bg-[#FCFDFC]"
+              />
+            ))}
+          </div>
+        </section>
+      </div>
+    );
+  }
 
   if (isApprover) {
     return <ApprovalQueue />;

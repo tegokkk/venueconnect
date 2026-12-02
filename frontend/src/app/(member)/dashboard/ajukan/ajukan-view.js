@@ -440,6 +440,36 @@ export default function DashboardAjukanView() {
     }
   };
 
+  // Loading skeleton while user role/profile is resolving
+  if (meLoading) {
+    return (
+      <div className="space-y-5" role="status" aria-label="Memuat formulir pengajuan">
+        <div className="rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:p-5">
+          <div className="flex flex-col gap-3 border-b border-[#E8ECE8] pb-3.5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="space-y-2">
+              <div className="h-6 w-64 animate-pulse rounded-md bg-[#E8ECE8]" />
+              <div className="h-4 w-80 animate-pulse rounded bg-[#F4F5F2]" />
+            </div>
+            <div className="flex gap-2">
+              <div className="h-10 w-36 animate-pulse rounded-lg bg-[#F4F5F2]" />
+              <div className="h-10 w-36 animate-pulse rounded-lg bg-[#F4F5F2]" />
+            </div>
+          </div>
+          <div className="mt-4 flex gap-4">
+            <div className="h-6 w-28 animate-pulse rounded-full bg-[#F4F5F2]" />
+            <div className="h-6 w-32 animate-pulse rounded-full bg-[#F4F5F2]" />
+            <div className="h-6 w-28 animate-pulse rounded-full bg-[#F4F5F2]" />
+          </div>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          {[1, 2, 3].map((i) => (
+            <div key={i} className="h-36 animate-pulse rounded-xl bg-white border border-[#D9DFD9]" />
+          ))}
+        </div>
+      </div>
+    );
+  }
+
   // Auth gate check
   if (!meLoading && (meError?.status === 401 || !user)) {
     return (
@@ -610,7 +640,10 @@ export default function DashboardAjukanView() {
                 className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#626A6C]"
               />
               <input
+                id="ajukan-building-search"
+                name="buildingSearch"
                 type="search"
+                aria-label="Cari nama gedung"
                 value={buildingSearch}
                 onChange={(e) => setBuildingSearch(e.target.value)}
                 placeholder="Cari nama gedung..."

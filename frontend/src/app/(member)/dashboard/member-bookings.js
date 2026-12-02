@@ -149,13 +149,18 @@ export default function MemberBookingsDashboard() {
   const session = useDashboardSession();
   const { scope } = session;
 
-  const { data: mePayload } = useSWR(
+  const {
+    data: mePayload,
+    isLoading: meLoading,
+    error: meError
+  } = useSWR(
     scope ? ['me-profile-session', scope] : null,
     () => getCurrentUser(),
     { shouldRetryOnError: false, revalidateOnFocus: false }
   );
 
   const userProfile = mePayload?.data || null;
+  const profileLoading = Boolean(session.isPending || meLoading || (scope && !mePayload && !meError));
   const category = userProfile?.applicantCategory || userProfile?.accountCategory || 'MAHASISWA';
   const actorConfig = ACTOR_GUIDES[category] || ACTOR_GUIDES.MAHASISWA;
 
@@ -246,8 +251,9 @@ export default function MemberBookingsDashboard() {
     {
       label: 'Perlu Tindakan',
       value: needsActionCount,
-      caption:
-        category === 'UMUM'
+      caption: profileLoading
+        ? 'Memuat status akun…'
+        : category === 'UMUM'
           ? 'Unggah bukti bayar / revisi'
           : 'Kirim draf / unggah berkas',
       filterValue: 'DRAFT,REVISION_REQUESTED,AWAITING_PAYMENT',
@@ -308,12 +314,24 @@ export default function MemberBookingsDashboard() {
       >
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E8ECE8] pb-2.5">
           <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-base font-bold tracking-tight text-[#17191B]">
-              {actorConfig.heading}
-            </h1>
-            <span className="inline-flex h-5 items-center rounded-md border border-[#C8D9D3] bg-[#E8F2EE] px-2 text-[11px] font-bold text-[#173B32]">
-              {actorConfig.badge}
-            </span>
+            {profileLoading ? (
+              <>
+                <div
+                  className="h-6 w-56 animate-pulse rounded-md bg-[#E8ECE8]"
+                  aria-label="Memuat ringkasan akun"
+                />
+                <div className="h-5 w-36 animate-pulse rounded-md bg-[#E8F2EE]" />
+              </>
+            ) : (
+              <>
+                <h1 className="text-base font-bold tracking-tight text-[#17191B]">
+                  {actorConfig.heading}
+                </h1>
+                <span className="inline-flex h-5 items-center rounded-md border border-[#C8D9D3] bg-[#E8F2EE] px-2 text-[11px] font-bold text-[#173B32]">
+                  {actorConfig.badge}
+                </span>
+              </>
+            )}
             {summary && (
               <span className="inline-flex h-5 items-center rounded-md border border-[#D9DFD9] bg-[#F4F5F2] px-2 text-[11px] font-bold text-[#17191B]">
                 {summary.total} Pengajuan
@@ -322,13 +340,17 @@ export default function MemberBookingsDashboard() {
           </div>
 
           <div className="flex items-center gap-2">
-            <Link
-              href={actorConfig.ctaHref}
-              className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#17191B] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#245C4D]"
-            >
-              <PlusCircle size={13} className="shrink-0" aria-hidden="true" />
-              <span>{actorConfig.ctaLabel}</span>
-            </Link>
+            {profileLoading ? (
+              <div className="h-8 w-36 animate-pulse rounded-lg bg-[#E8ECE8]" />
+            ) : (
+              <Link
+                href={actorConfig.ctaHref}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg bg-[#17191B] px-3 text-xs font-semibold text-white transition-colors hover:bg-[#245C4D]"
+              >
+                <PlusCircle size={13} className="shrink-0" aria-hidden="true" />
+                <span>{actorConfig.ctaLabel}</span>
+              </Link>
+            )}
           </div>
         </div>
 
@@ -446,6 +468,8 @@ export default function MemberBookingsDashboard() {
                 aria-hidden="true"
               />
               <input
+                id="dashboard-booking-search"
+                name="q"
                 type="search"
                 value={searchQuery}
                 onChange={(e) => updateList({ page: null, q: e.target.value })}
@@ -858,44 +882,55 @@ export default function MemberBookingsDashboard() {
 
           {/* Card B: Panduan Layanan Sesuai Akun */}
           <div className="flex flex-1 flex-col justify-between rounded-2xl border border-[#D9DFD9] bg-white p-4 shadow-xs sm:p-5">
-            <div>
-              <div className="flex items-center justify-between gap-2 border-b border-[#E1E5E1] pb-2.5">
-                <div className="flex items-center gap-2">
-                  <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F2EE] text-[#245C4D]">
-                    <ShieldCheck size={14} />
-                  </span>
-                  <h2 className="text-sm font-bold text-[#17191B]">{actorConfig.rulesTitle}</h2>
-                </div>
-                <Link
-                  href="/prosedur"
-                  className="inline-flex items-center gap-0.5 text-xs font-bold text-[#245C4D] hover:underline"
-                >
-                  <span>Prosedur</span>
-                  <ArrowUpRight size={12} />
-                </Link>
+            {profileLoading ? (
+              <div className="space-y-3" aria-label="Memuat ketentuan layanan">
+                <div className="h-6 w-48 animate-pulse rounded-md bg-[#E8ECE8]" />
+                <div className="h-4 w-full animate-pulse rounded bg-[#F4F5F2]" />
+                <div className="h-4 w-11/12 animate-pulse rounded bg-[#F4F5F2]" />
+                <div className="h-4 w-4/5 animate-pulse rounded bg-[#F4F5F2]" />
               </div>
+            ) : (
+              <>
+                <div>
+                  <div className="flex items-center justify-between gap-2 border-b border-[#E1E5E1] pb-2.5">
+                    <div className="flex items-center gap-2">
+                      <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-[#E8F2EE] text-[#245C4D]">
+                        <ShieldCheck size={14} />
+                      </span>
+                      <h2 className="text-sm font-bold text-[#17191B]">{actorConfig.rulesTitle}</h2>
+                    </div>
+                    <Link
+                      href="/prosedur"
+                      className="inline-flex items-center gap-0.5 text-xs font-bold text-[#245C4D] hover:underline"
+                    >
+                      <span>Prosedur</span>
+                      <ArrowUpRight size={12} />
+                    </Link>
+                  </div>
 
-              <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#3B4042]">
-                {actorConfig.rules.map((rule, idx) => (
-                  <li key={idx} className="flex items-start gap-2">
-                    <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#E8F2EE] text-[10px] font-bold text-[#173B32]">
-                      {idx + 1}
-                    </span>
-                    <span>{rule}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+                  <ul className="mt-3 space-y-2.5 text-xs leading-relaxed text-[#3B4042]">
+                    {actorConfig.rules.map((rule, idx) => (
+                      <li key={idx} className="flex items-start gap-2">
+                        <span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-[#E8F2EE] text-[10px] font-bold text-[#173B32]">
+                          {idx + 1}
+                        </span>
+                        <span>{rule}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
 
-            <div className="mt-4 border-t border-[#E1E5E1] pt-2.5">
-              <Link
-                href={actorConfig.ctaHref}
-                className="flex items-center justify-between text-xs font-semibold text-[#17191B] hover:text-[#245C4D]"
-              >
-                <span>{actorConfig.ctaLabel} Sekarang</span>
-                <ArrowUpRight size={13} />
-              </Link>
-            </div>
+                <div className="mt-4 border-t border-[#E1E5E1] pt-2.5">
+                  <Link
+                    href={actorConfig.ctaHref}
+                    className="flex items-center justify-between text-xs font-semibold text-[#17191B] hover:text-[#245C4D]"
+                  >
+                    <span>{actorConfig.ctaLabel} Sekarang</span>
+                    <ArrowUpRight size={13} />
+                  </Link>
+                </div>
+              </>
+            )}
           </div>
         </div>
       </section>
