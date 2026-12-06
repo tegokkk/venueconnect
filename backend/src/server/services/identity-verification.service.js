@@ -12,12 +12,14 @@ export function identityDto(row) {
     id: row.id, requestedCategory: row.requestedCategory, status: row.status, version: row.version,
     fileName: row.fileName, mimeType: row.mimeType, fileSize: row.fileSize,
     reviewNote: row.reviewNote, reviewedAt: row.reviewedAt, updatedAt: row.updatedAt,
-    ...(row.user ? { user: { name: row.user.name, email: row.user.email, phone: row.user.phone } } : {})
+    ...(row.user ? { user: { name: row.user.name, email: row.user.email, phone: row.user.phone, emailVerified: row.user.emailVerified } } : {})
   };
 }
 
-function assertEligible(user) {
-  if (!user?.isActive || !user.emailVerified) throw new NotFoundError('Akun aktif dengan email terverifikasi diperlukan.');
+function assertEligible(user, { requireEmailVerified = true } = {}) {
+  if (!user?.isActive || (requireEmailVerified && !user.emailVerified)) {
+    throw new NotFoundError('Akun aktif dengan email terverifikasi diperlukan.');
+  }
   if (user.userType !== 'EXTERNAL' || user.accountCategory !== 'UMUM'
     || user.roles.some(({ role }) => ['ADMIN', 'APPROVER', 'PAYMENT_VERIFIER', 'BUILDING_OFFICER'].includes(role.name))) {
     throw new ConflictError('Kategori akun ini sudah dikelola melalui otorisasi institusi.');
@@ -64,7 +66,7 @@ export class IdentityVerificationService {
       const admins = await prisma.user.findMany({ where: { isActive: true, emailVerified: true,
         roles: { some: { role: { name: 'ADMIN' } } } }, select: { id: true } }).catch(() => []);
       await Promise.all(admins.map(({ id }) => createNotificationSafely({ userId: id, type: 'IDENTITY_PENDING',
-        title: 'Identitas pendaftar menunggu pemeriksaan', body: 'Buka antrean verifikasi identitas pada Akun Institusi & Penugasan Gedung.',
+        title: 'Identitas pendaftar menunggu pemeriksaan', body: 'Buka menu Verifikasi Akun untuk menyetujui atau meminta perbaikan pendaftaran.',
         resourceType: 'IdentityVerification', resourceId: result.row.id })));
       return identityDto(result.row);
     } catch (error) {
@@ -74,12 +76,23 @@ export class IdentityVerificationService {
   }
 
   async list(status, page, pageSize) {
-    const where = { ...(status ? { status } : {}), user: { is: {
-      emailVerified: true, ...(status === 'PENDING' ? { userType: 'EXTERNAL', accountCategory: 'UMUM' } : {})
-    } } };
+    const where = {
+      ...(status ? { status } : {}),
+      user: {
+        is: {
+          isActive: true,
+          ...(status === 'PENDING' ? { userType: 'EXTERNAL', accountCategory: 'UMUM' } : {})
+        }
+      }
+    };
     const [rows, total] = await Promise.all([
-      prisma.identityVerification.findMany({ where, orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
-        skip: (page - 1) * pageSize, take: pageSize, include: { user: { select: { name: true, email: true, phone: true } } } }),
+      prisma.identityVerification.findMany({
+        where,
+        orderBy: [{ updatedAt: 'asc' }, { id: 'asc' }],
+        skip: (page - 1) * pageSize,
+        take: pageSize,
+        include: { user: { select: { name: true, email: true, phone: true, emailVerified: true } } }
+      }),
       prisma.identityVerification.count({ where })
     ]);
     return { data: rows.map(identityDto), meta: { total, page, pageSize, totalPages: Math.ceil(total / pageSize) } };
@@ -96,14 +109,18 @@ export class IdentityVerificationService {
       }
       if (initial.userId === actorId) throw new ConflictError('Tidak dapat memeriksa permohonan sendiri.');
       const user = await tx.user.findUnique({ where: { id: initial.userId }, include: { roles: { include: { role: true } } } });
-      assertEligible(user);
-      if (decision === 'APPROVED' && current.requestedCategory !== 'UMUM') {
-        // Only applicant category changes: approving identity never grants an operator role.
-        await tx.user.update({ where: { id: user.id }, data: { userType: 'INTERNAL', accountCategory: current.requestedCategory } });
+      assertEligible(user, { requireEmailVerified: false });
+      if (decision === 'APPROVED') {
         const member = await tx.role.upsert({ where: { name: 'MEMBER' }, create: { name: 'MEMBER' }, update: {} });
         await tx.userRole.upsert({ where: { userId_roleId: { userId: user.id, roleId: member.id } },
           create: { userId: user.id, roleId: member.id }, update: {} });
-        await tx.authSession.deleteMany({ where: { userId: user.id } });
+        if (current.requestedCategory !== 'UMUM') {
+          // Only applicant category changes: approving identity never grants an operator role.
+          await tx.user.update({ where: { id: user.id }, data: { userType: 'INTERNAL', accountCategory: current.requestedCategory, emailVerified: true } });
+          await tx.authSession.deleteMany({ where: { userId: user.id } });
+        } else if (!user.emailVerified) {
+          await tx.user.update({ where: { id: user.id }, data: { emailVerified: true } });
+        }
       }
       const updated = await tx.identityVerification.update({ where: { id }, data: {
         status: decision, reviewNote: note, reviewedById: actorId, reviewedAt: new Date()

@@ -54,8 +54,8 @@ export default function AuthForm({ mode }) {
         setError('Berkas identitas wajib diunggah untuk mendaftar.');
         return;
       }
-      if (category !== 'UMUM' && !/^[^@\s]+@(?:[a-z0-9-]+\.)*polinela\.ac\.id$/i.test(email.trim())) {
-        setError('Mahasiswa dan dosen/pegawai wajib menggunakan email institusi Polinela.');
+      if (!/^[^@\s]+@gmail\.com$/i.test(email.trim())) {
+        setError('Pendaftaran akun wajib menggunakan email @gmail.com.');
         return;
       }
     }
@@ -79,9 +79,7 @@ export default function AuthForm({ mode }) {
         try {
           window.localStorage.removeItem(`vc_identity_${email.trim().toLowerCase()}`);
         } catch { /* Browser storage may be unavailable. */ }
-        setNotice(result.data?.verificationEmailSent === false
-          ? 'Akun dan berkas identitas sudah tersimpan, tetapi email verifikasi belum terkirim. Coba masuk untuk meminta tautan verifikasi kembali. Jangan mendaftar ulang.'
-          : 'Pendaftaran diterima. Jika email belum terdaftar, akun dan berkas identitas Anda telah disimpan. Periksa email untuk verifikasi, lalu masuk dan pantau pemeriksaan di Profil & Identitas. Akses internal berlaku setelah disetujui pengelola.');
+        setNotice('Pendaftaran berhasil dikirim. Akun Anda sedang menunggu verifikasi dan persetujuan Admin sebelum dapat digunakan untuk masuk.');
         setPassword('');
       } else if (isResetRequest) {
         const result = await authClient.requestPasswordReset({
@@ -195,9 +193,15 @@ export default function AuthForm({ mode }) {
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
                 required
-                placeholder={isSignup && category !== 'UMUM' ? 'nama@polinela.ac.id' : 'nama@contoh.com'}
+                placeholder={isSignup ? 'nama@gmail.com' : 'nama@contoh.com'}
+                aria-describedby={isSignup ? 'auth-email-help' : undefined}
                 className="mt-1.5 min-h-11 w-full rounded-[12px] border border-[#E1E5E1] bg-white px-4 py-2.5 text-sm text-[#17191B]"
               />
+              {isSignup && (
+                <p id="auth-email-help" className="mt-1.5 text-xs text-[#626A6C]">
+                  Wajib menggunakan email @gmail.com.
+                </p>
+              )}
             </div>
 
             {isSignup && (
@@ -234,12 +238,9 @@ export default function AuthForm({ mode }) {
                     setIdentityFile(null);
                     setIdentityError('');
                     setError('');
-                  }} aria-describedby={category !== 'UMUM' ? 'auth-category-help' : undefined} className="mt-1.5 min-h-11 w-full rounded-[12px] border border-[#E1E5E1] bg-white px-4 text-sm text-[#17191B]">
+                  }} className="mt-1.5 min-h-11 w-full rounded-[12px] border border-[#E1E5E1] bg-white px-4 text-sm text-[#17191B]">
                     {Object.entries(IDENTITY_CATEGORIES).map(([value, item]) => <option key={value} value={value}>{item.label}</option>)}
                   </select>
-                  {category !== 'UMUM' && (
-                    <p id="auth-category-help" className="mt-1.5 text-xs text-[#626A6C]">Wajib menggunakan email institusi Polinela.</p>
-                  )}
                 </div>
                 <div>
                   <label htmlFor="auth-identity" className="block text-sm font-semibold text-[#17191B]">{IDENTITY_CATEGORIES[category].document}</label>

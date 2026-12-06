@@ -5,7 +5,7 @@ import { registrationSchema } from '../src/server/validations/registration.valid
 import { validateIdentitySubmission, validateIdentityContent } from '../src/server/validations/identity.validation.js';
 import { identityFileError } from '../../frontend/src/lib/identity-document.mjs';
 
-const fields = { name: 'Mahasiswa Uji', email: 'student@polinela.ac.id', phone: '081234567890', password: 'LongPassword123!', category: 'MAHASISWA' };
+const fields = { name: 'Mahasiswa Uji', email: 'student.uji@gmail.com', phone: '081234567890', password: 'LongPassword123!', category: 'MAHASISWA' };
 const document = () => new File(['%PDF-1.4\nIdentity fixture\n%%EOF'], 'ktm.pdf', { type: 'application/pdf' });
 const request = (form) => new Request('http://localhost/registration', { method: 'POST', body: form });
 const registration = () => {
@@ -18,8 +18,12 @@ const registration = () => {
 test('registration requires WhatsApp, valid credentials and an applicant category', () => {
   assert.equal(registrationSchema.parse(fields).phone, '+6281234567890');
   for (const overrides of [{ phone: undefined }, { phone: '' }, { phone: 'invalid' }, { password: 'short' },
-    { password: 'x'.repeat(129) }, { category: 'ADMIN' }, { email: 'invalid' }, { userType: 'INTERNAL' }]) {
+    { password: 'x'.repeat(129) }, { category: 'ADMIN' }, { email: 'invalid' }, { email: 'student@polinela.ac.id' },
+    { email: 'user@yahoo.com' }, { userType: 'INTERNAL' }]) {
     assert.equal(registrationSchema.safeParse({ ...fields, ...overrides }).success, false);
+  }
+  for (const category of ['MAHASISWA', 'DOSEN_PEGAWAI', 'UMUM']) {
+    assert.equal(registrationSchema.safeParse({ ...fields, category, email: 'baru@gmail.com' }).success, true);
   }
 });
 
@@ -44,13 +48,14 @@ test('registration multipart requires exactly one file and all account fields', 
   assert.throws(() => validateIdentitySubmission(forged.category, forged.email, forged.file), /berkas identitas/);
 });
 
-test('each category requires a matching document and institutional applicants use institutional email', () => {
+test('each category requires a matching document and valid email domain', () => {
   for (const category of ['MAHASISWA', 'DOSEN_PEGAWAI', 'UMUM']) {
     assert.throws(() => validateIdentitySubmission(category, fields.email, null), /berkas identitas/);
     assert.equal(validateIdentitySubmission(category, fields.email, document()).mimeType, 'application/pdf');
   }
   for (const category of ['MAHASISWA', 'DOSEN_PEGAWAI']) {
-    assert.throws(() => validateIdentitySubmission(category, 'public@example.org', document()), /email institusi/);
+    assert.equal(validateIdentitySubmission(category, 'existing@polinela.ac.id', document()).mimeType, 'application/pdf');
+    assert.throws(() => validateIdentitySubmission(category, 'public@example.org', document()), /gmail\.com/);
   }
   assert.equal(identityFileError(document()), '');
   for (const file of [null, new File(['not a pdf'], 'fake.exe', { type: 'application/pdf' }),

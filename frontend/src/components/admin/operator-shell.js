@@ -21,6 +21,7 @@ import {
   FileDown,
   History,
   Users,
+  UserCheck,
   ArrowUpRight,
   LogOut,
   LogIn,
@@ -163,6 +164,12 @@ const NAV_GROUPS = [
         roles: ['ADMIN', 'PAYMENT_VERIFIER']
       },
       {
+        href: '/admin/verifikasi-akun',
+        label: 'Verifikasi Akun',
+        icon: UserCheck,
+        roles: ['ADMIN']
+      },
+      {
         href: '/admin/penugasan',
         label: 'Penugasan & Akun',
         icon: Users,
@@ -226,6 +233,9 @@ function getActivePageMeta(pathname, userRoles = []) {
   }
   if (pathname.startsWith('/admin/riwayat')) {
     return { title: 'Riwayat Penggunaan', subtitle: 'Arsip transaksi selesai, ditolak, dibatalkan, dan kedaluwarsa' };
+  }
+  if (pathname.startsWith('/admin/verifikasi-akun')) {
+    return { title: 'Verifikasi Akun', subtitle: 'Persetujuan pendaftaran akun baru dan pemeriksaan berkas identitas' };
   }
   if (pathname.startsWith('/admin/penugasan')) {
     return { title: 'Penugasan & Akun', subtitle: 'Otorisasi akun institusi dan penugasan petugas gedung' };

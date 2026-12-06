@@ -5,8 +5,8 @@ export function validateIdentitySubmission(category, email, file) {
   if (!['MAHASISWA', 'DOSEN_PEGAWAI', 'UMUM'].includes(category)) {
     throw new ValidationError('Pilih kategori mahasiswa, dosen/pegawai, atau umum.');
   }
-  if (category !== 'UMUM' && (typeof email !== 'string' || !/^[^@\s]+@(?:[a-z0-9-]+\.)*polinela\.ac\.id$/i.test(email))) {
-    throw new ValidationError('Mahasiswa dan dosen/pegawai wajib menggunakan email institusi Polinela.');
+  if (category !== 'UMUM' && (typeof email !== 'string' || !/^[^@\s]+@(?:gmail\.com|(?:[a-z0-9-]+\.)*polinela\.ac\.id)$/i.test(email))) {
+    throw new ValidationError('Gunakan email @gmail.com atau email institusi Polinela yang terdaftar.');
   }
   let validated;
   try { validated = validatePaymentProofFile(file); }
