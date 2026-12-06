@@ -37,6 +37,7 @@ import {
 import { localDateTimeToIso, formatDateTime } from '@/lib/formatters';
 import { formatCurrencyAmount } from '@/lib/currency-format';
 import { getApiErrorState } from '@/lib/api-error-state';
+import { useDashboardSession } from '@/hooks/use-dashboard-session';
 import ServiceInformation from '@/components/service-information';
 import { normalizeWhatsApp, WHATSAPP_HELP, WHATSAPP_ERROR } from '@/lib/whatsapp.mjs';
 
@@ -68,14 +69,18 @@ export default function DashboardAjukanView() {
   const returnPath = '/dashboard/ajukan' + (returnParams.size ? '?' + returnParams : '');
 
   // Auth & Session
+  const session = useDashboardSession();
+  const { scope } = session;
   const {
     data: mePayload,
-    isLoading: meLoading,
+    isLoading: meSwrLoading,
     error: meError
-  } = useSWR('me-profile-session', getCurrentUser, {
+  } = useSWR(scope ? ['me-profile-session', scope] : null, () => getCurrentUser(), {
     shouldRetryOnError: false,
-    revalidateOnFocus: false
+    revalidateOnFocus: false,
+    revalidateOnReconnect: false
   });
+  const meLoading = session.isPending || meSwrLoading;
 
   const user = mePayload?.data || null;
   const userCategory = user?.applicantCategory || user?.accountCategory || 'MAHASISWA';

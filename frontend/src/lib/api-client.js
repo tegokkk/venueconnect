@@ -38,7 +38,10 @@ export const apiClient = {
       let data;
       try {
         data = await response.json();
-      } catch {
+      } catch (parseError) {
+        if (parseError?.name === 'AbortError' || config.signal?.aborted || options.signal?.aborted) {
+          throw parseError;
+        }
         throw new ApiRequestError('Layanan mengirim respons yang tidak valid. Coba lagi.', response.status);
       }
 
@@ -51,7 +54,12 @@ export const apiClient = {
 
       return data;
     } catch (error) {
-      if (error?.name !== 'AbortError') {
+      const isAborted =
+        error?.name === 'AbortError' ||
+        Boolean(config.signal?.aborted || options.signal?.aborted);
+      const isTransitionParseNoise =
+        error instanceof ApiRequestError && error.status === 200 && error.code === null && error.requestId === null;
+      if (!isAborted && !isTransitionParseNoise) {
         console.warn('API request failed', {
           method: options.method || 'GET',
           status: Number.isInteger(error?.status) ? error.status : null,
