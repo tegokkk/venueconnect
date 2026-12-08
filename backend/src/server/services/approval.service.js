@@ -316,9 +316,17 @@ export class ApprovalService {
         throw new ConflictError('No approver role is configured for this booking');
       }
       const approvers = await tx.user.findMany({
-        where: { isActive: true, emailVerified: true, userType: 'INTERNAL', accountCategory: 'DOSEN_PEGAWAI',
+        where: {
+          isActive: true,
+          emailVerified: true,
+          userType: 'INTERNAL',
+          OR: [
+            { accountCategory: 'DOSEN_PEGAWAI' },
+            { accountCategory: null, operatorUnit: { not: null } }
+          ],
           roles: { some: { roleId: approverRole.id } },
-          buildingAssignments: { some: { buildingId: booking.buildingId, role: 'APPROVER' } } },
+          buildingAssignments: { some: { buildingId: booking.buildingId, role: 'APPROVER' } }
+        },
         select: { id: true }
       });
       if (!approvers.length) {
