@@ -61,18 +61,16 @@ Sistem membedakan secara tegas antara dua jenis layanan:
 | **Badan Layanan Umum (BLU)** | `PAYMENT_VERIFIER` | Memeriksa referensi & bukti bayar sewa umum, memverifikasi/menolak pembayaran, serta mengelola tarif sewa luar kampus | `/admin/pembayaran` & `/admin/gedung` |
 | **Penjaga Gedung** | `BUILDING_OFFICER` | Mencatat serah kunci (Check-in) dan pengembalian kunci (Check-out) beserta kondisi ruangan | `/admin/handover` & `/admin/jadwal` |
 
-### 2.3 Akun Resmi Pengujian / Demonstrasi
+### 2.3 Contoh Pemetaan Akun Per Peran
 
-> Sumber: [AKUN_LOGIN_VENUECONNECT.md](file:///d:/PEOJECTTTTTTT/PUM/AKUN_LOGIN_VENUECONNECT.md)
-
-| Peran / Kategori | Email | Kata Sandi | Keterangan |
-| :--- | :--- | :--- | :--- |
-| **Pengelola (`ADMIN` + `APPROVER`)** | `admin@polinela.ac.id` | `AdminPolinela2026!` | Memegang peran ganda `ADMIN` dan `APPROVER` |
-| **BLU (`PAYMENT_VERIFIER`)** | `blu@polinela.ac.id` | `BluPolinela2026!` | Verifikator pembayaran & pengelola tarif |
-| **Penjaga Gedung (`BUILDING_OFFICER`)** | `penjaga@polinela.ac.id` | `PenjagaPolinela2026!` | Serah-terima & pengembalian kunci gedung |
-| **Pemohon Mahasiswa** | `mahasiswa@students.polinela.ac.id` | `Mahasiswa2026!` | Peminjaman internal mahasiswa |
-| **Pemohon Dosen & Teknisi** | `sivitas@polinela.ac.id` | `SivitasPolinela2026!` | Peminjaman internal dosen/pegawai |
-| **Pemohon Masyarakat Umum** | `umum@gmail.com` | `UmumPolinela2026!` | Penyewaan umum berbayar |
+| Peran / Kategori | Contoh Akun | Keterangan |
+| :--- | :--- | :--- |
+| **Pengelola (`ADMIN` + `APPROVER`)** | `admin@polinela.ac.id` | Memegang peran ganda `ADMIN` dan `APPROVER` |
+| **BLU (`PAYMENT_VERIFIER`)** | `blu@polinela.ac.id` | Verifikator pembayaran & pengelola tarif |
+| **Penjaga Gedung (`BUILDING_OFFICER`)** | `penjaga@polinela.ac.id` | Serah-terima & pengembalian kunci gedung |
+| **Pemohon Mahasiswa** | `mahasiswa@students.polinela.ac.id` | Peminjaman internal mahasiswa |
+| **Pemohon Dosen & Teknisi** | `sivitas@polinela.ac.id` | Peminjaman internal dosen/pegawai |
+| **Pemohon Masyarakat Umum** | `umum@gmail.com` | Penyewaan umum berbayar |
 
 ---
 
@@ -182,7 +180,7 @@ Seluruh pemohon masuk lewat `/masuk`, lalu menggunakan menu sidebar pemohon:
 ## Bab 6 — Panduan Pengelola & Operator (Per Role)
 
 ### 6.1 Pengelola Rumah Tangga (`ADMIN`)
-Login menggunakan `admin@polinela.ac.id` (`AdminPolinela2026!`) untuk mengakses seluruh modul tata kelola:
+Login menggunakan akun pengelola `ADMIN` (`admin@polinela.ac.id`) untuk mengakses seluruh modul tata kelola:
 
 1. **Pemeriksaan Pengajuan (`/admin` atau `/admin/antrean`):**
    - Buka pengajuan berstatus **`SUBMITTED`**, klik **Mulai Tinjau** → status menjadi **`UNDER_REVIEW`**.
@@ -204,7 +202,7 @@ Login menggunakan `admin@polinela.ac.id` (`AdminPolinela2026!`) untuk mengakses 
 ---
 
 ### 6.2 Pemberi Persetujuan (`APPROVER`)
-Login menggunakan `admin@polinela.ac.id` (`AdminPolinela2026!`) atau akun `APPROVER` yang ditugaskan pada gedung terkait, lalu buka **`/persetujuan`**:
+Login menggunakan akun `APPROVER` (`admin@polinela.ac.id` atau akun `APPROVER` yang ditugaskan pada gedung terkait), lalu buka **`/persetujuan`**:
 
 1. Daftar antrean menampilkan pengajuan berstatus **`AWAITING_APPROVAL`** pada gedung yang berada dalam cakupan penugasan Anda.
 2. Buka detail pengajuan, tinjau jadwal & rincian kegiatan, lalu pilih pada panel **Keputusan Persetujuan Akhir**:
@@ -215,7 +213,7 @@ Login menggunakan `admin@polinela.ac.id` (`AdminPolinela2026!`) atau akun `APPRO
 ---
 
 ### 6.3 Badan Layanan Umum / BLU (`PAYMENT_VERIFIER`)
-Login menggunakan `blu@polinela.ac.id` (`BluPolinela2026!`):
+Login menggunakan akun verifier BLU (`blu@polinela.ac.id`):
 
 1. **Verifikasi Pembayaran (`/admin/pembayaran`):**
    - Antrean menampilkan pembayaran sewa umum yang berstatus **`PENDING_VERIFICATION`**.
@@ -229,7 +227,7 @@ Login menggunakan `blu@polinela.ac.id` (`BluPolinela2026!`):
 ---
 
 ### 6.4 Penjaga Gedung (`BUILDING_OFFICER`)
-Login menggunakan `penjaga@polinela.ac.id` (`PenjagaPolinela2026!`):
+Login menggunakan akun petugas gedung (`penjaga@polinela.ac.id`):
 
 1. **Antrean Serah-Terima Kunci (`/admin/handover`) & Jadwal (`/admin/jadwal`):**
    - Hanya menampilkan pengajuan berstatus **`CONFIRMED`** untuk gedung yang ditugaskan kepada petugas tersebut.

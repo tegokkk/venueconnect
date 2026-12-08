@@ -221,8 +221,6 @@ flowchart LR
   </tbody>
 </table>
 
-> Daftar akun pengujian lokal tersedia di [AKUN_LOGIN_VENUECONNECT.md](./AKUN_LOGIN_VENUECONNECT.md). Untuk lingkungan produksi, pastikan selalu mengganti kata sandi bawaan atau mem-provision akun admin melalui `npm run admin:provision`.
-
 ---
 
 ## Struktur Repositori
@@ -250,7 +248,6 @@ venueconnect/
 ├── scripts/                            # Utilitas operasional (auto-expire booking, backup, restore drill)
 ├── deploy/                             # Referensi konfigurasi deployment
 ├── docker-compose.prod.yml             # Orkestrasi kontainer produksi (opsional)
-├── AKUN_LOGIN_VENUECONNECT.md          # Referensi akun pengujian lokal
 └── README.md
 ```
 
