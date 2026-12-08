@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>E-Book Panduan Penggunaan &amp; Alur Kerja — VenueConnect Polinela</title>
+  <style>
+    :root {
+      --bg: #F4F5F2;
+      --surface: #FFFFFF;
+      --ink: #17191B;
+      --muted: #505759;
+      --subtle: #626A6C;
+      --border: #D9DFD9;
+      --brand: #245C4D;
+      --brand-dark: #173B32;
+      --brand-soft: #E8F2EE;
+      --amber-bg: #FBF4E2;
+      --amber-border: #E9D7A7;
+      --amber-ink: #854D0E;
+      --blue-bg: #EFF6FF;
+      --blue-border: #BFDBFE;
+      --blue-ink: #1E40AF;
+      --red-bg: #FEE2E2;
+      --red-border: #FECACA;
+      --red-ink: #991B1B;
+      --green-bg: #DCFCE7;
+      --green-border: #A7F3D0;
+      --green-ink: #166534;
+    }
+
+    * { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      margin: 0;
+      font-family: "Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.65;
+      font-size: 15px;
+    }
+
+    /* Top bar */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 40;
+      background: rgba(255, 255, 255, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+    }
+    .topbar-brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 15px;
+      color: var(--ink);
+    }
+    .topbar-badge {
+      background: var(--brand-soft);
+      color: var(--brand-dark);
+      border: 1px solid #C8D9D3;
+      padding: 2px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+    }
+    .btn-print {
+      appearance: none;
+      border: 0;
+      background: var(--ink);
+      color: #FFF;
+      font-weight: 600;
+      font-size: 13px;
+      padding: 9px 16px;
+      border-radius: 999px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .btn-print:hover { background: var(--brand); }
+
+    /* Layout */
+    .layout {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 28px 20px 64px;
+      display: grid;
+      grid-template-columns: 270px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    /* Sidebar TOC */
+    .toc {
+      position: sticky;
+      top: 76px;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 18px;
+      max-height: calc(100vh - 96px);
+      overflow-y: auto;
+    }
+    .toc-title {
+      font-size: 11px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--subtle);
+      margin: 0 0 12px;
+    }
+    .toc a {
+      display: block;
+      padding: 7px 10px;
+      border-radius: 10px;
+      color: var(--muted);
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 500;
+      margin-bottom: 2px;
+    }
+    .toc a:hover { background: var(--brand-soft); color: var(--brand-dark); }
+    .toc a.sub { padding-left: 22px; font-size: 12.5px; color: var(--subtle); }
+
+    /* Content & Cover */
+    .book { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+    .cover {
+      background: linear-gradient(135deg, #132A24 0%, #245C4D 65%, #1A3F35 100%);
+      color: #FFFFFF;
+      border-radius: 24px;
+      padding: 44px 40px;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 12px 30px rgba(23, 25, 27, 0.08);
+    }
+    .cover-kicker {
+      display: inline-block;
+      background: rgba(255, 255, 255, 0.14);
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 4px 12px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      margin-bottom: 16px;
+    }
+    .cover h1 {
+      margin: 0 0 12px;
+      font-size: 32px;
+      line-height: 1.2;
+      letter-spacing: -0.02em;
+    }
+    .cover p {
+      margin: 0 0 24px;
+      max-width: 680px;
+      color: rgba(255, 255, 255, 0.88);
+      font-size: 15.5px;
+    }
+    .cover-meta {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+      border-top: 1px solid rgba(255, 255, 255, 0.2);
+      padding-top: 18px;
+      font-size: 13px;
+    }
+    .cover-meta strong { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: rgba(255, 255, 255, 0.72); }
+
+    /* Chapter Cards */
+    .chapter {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 30px 32px;
+    }
+    .chapter-num {
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--brand);
+      margin: 0 0 4px;
+    }
+    .chapter h2 {
+      margin: 0 0 14px;
+      font-size: 22px;
+      line-height: 1.3;
+      border-bottom: 1px solid #EAECE9;
+      padding-bottom: 12px;
+    }
+    .chapter h3 {
+      margin: 22px 0 8px;
+      font-size: 16.5px;
+      color: var(--brand-dark);
+    }
+    .chapter p { margin: 8px 0; color: #2B3032; }
+    .chapter ul, .chapter ol { margin: 8px 0 12px; padding-left: 22px; }
+    .chapter li { margin: 5px 0; color: #2B3032; }
+
+    /* Grids & Boxes */
+    .grid-2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin: 14px 0; }
+    .grid-3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 14px 0; }
+    .card {
+      border: 1px solid var(--border);
+      background: #FAFBFA;
+      border-radius: 14px;
+      padding: 16px;
+    }
+    .card h4 { margin: 0 0 6px; font-size: 14.5px; color: var(--ink); }
+    .card p { margin: 0; font-size: 13.5px; color: var(--muted); }
+
+    .callout {
+      border-radius: 14px;
+      padding: 14px 16px;
+      margin: 14px 0;
+      font-size: 13.5px;
+      border: 1px solid;
+    }
+    .callout.info { background: var(--brand-soft); border-color: #C8D9D3; color: var(--brand-dark); }
+    .callout.warn { background: var(--amber-bg); border-color: var(--amber-border); color: var(--amber-ink); }
+    .callout strong.title { display: block; margin-bottom: 4px; font-size: 13.5px; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; margin: 12px 0; border: 1px solid var(--border); border-radius: 14px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; text-align: left; }
+    th { background: #F4F5F2; color: var(--ink); font-weight: 700; padding: 10px 12px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+    td { padding: 10px 12px; border-bottom: 1px solid #EEF0ED; vertical-align: top; }
+    tr:last-child td { border-bottom: 0; }
+
+    code {
+      font-family: ui-monospace, "Cascadia Code", Consolas, monospace;
+      font-size: 12.5px;
+      background: #F1F4F2;
+      color: var(--brand-dark);
+      padding: 2px 6px;
+      border-radius: 6px;
+    }
+
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      font-weight: 700;
+      font-family: ui-monospace, Consolas, monospace;
+      border: 1px solid transparent;
+    }
+    .b-gray { background: #F1F5F9; color: #334155; border-color: #CBD5E1; }
+    .b-blue { background: var(--blue-bg); color: var(--blue-ink); border-color: var(--blue-border); }
+    .b-amber { background: var(--amber-bg); color: var(--amber-ink); border-color: var(--amber-border); }
+    .b-green { background: var(--green-bg); color: var(--green-ink); border-color: var(--green-border); }
+    .b-red { background: var(--red-bg); color: var(--red-ink); border-color: var(--red-border); }
+
+    .steps { counter-reset: step; list-style: none; padding-left: 0; }
+    .steps li {
+      position: relative;
+      padding: 10px 12px 10px 44px;
+      margin-bottom: 8px;
+      border: 1px solid #EAECE9;
+      border-radius: 12px;
+      background: #FCFCFB;
+    }
+    .steps li::before {
+      counter-increment: step;
+      content: counter(step);
+      position: absolute;
+      left: 12px;
+      top: 10px;
+      width: 24px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--brand);
+      color: #FFF;
+      font-size: 12px;
+      font-weight: 700;
+      display: grid;
+      place-items: center;
+    }
+
+    /* Flowchart SVG */
+    .flow-wrap {
+      overflow-x: auto;
+      background: #FAFBFA;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin: 14px 0;
+    }
+
+    @media (max-width: 920px) {
+      .layout { grid-template-columns: 1fr; }
+      .toc { position: static; max-height: none; }
+      .cover { padding: 28px 22px; }
+      .chapter { padding: 22px 18px; }
+    }
+
+    @media print {
+      @page { size: A4; margin: 14mm; }
+      body { background: #FFF; font-size: 12px; }
+      .topbar, .toc { display: none !important; }
+      .layout { display: block; padding: 0; max-width: none; }
+      .book { gap: 14px; }
+      .cover { break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .chapter { border: 1px solid #D9DFD9; break-inside: avoid-page; padding: 18px; }
+      .badge, .callout, th { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-brand">
+      <span>VenueConnect Polinela</span>
+      <span class="topbar-badge">E-Book Panduan v1.0</span>
+    </div>
+    <button type="button" class="btn-print" onclick="window.print()">Cetak / Simpan sebagai PDF</button>
+  </header>
+
+  <div class="layout">
+    <aside class="toc" aria-label="Daftar Isi">
+      <p class="toc-title">Daftar Isi E-Book</p>
+      <a href="#bab-1">Bab 1 · Pengenalan Sistem</a>
+      <a href="#bab-2">Bab 2 · Peran &amp; Akun Uji</a>
+      <a href="#bab-3">Bab 3 · Pengunjung Publik</a>
+      <a href="#bab-4">Bab 4 · Pendaftaran &amp; Verifikasi</a>
+      <a href="#bab-5">Bab 5 · Alur Pemohon</a>
+      <a href="#alur-mahasiswa" class="sub">5.1 Mahasiswa</a>
+      <a href="#alur-dosen" class="sub">5.2 Dosen &amp; Teknisi</a>
+      <a href="#alur-umum" class="sub">5.3 Masyarakat Umum</a>
+      <a href="#bab-6">Bab 6 · Panduan Operator</a>
+      <a href="#role-admin" class="sub">6.1 Admin Rumah Tangga</a>
+      <a href="#role-approver" class="sub">6.2 Approver</a>
+      <a href="#role-blu" class="sub">6.3 BLU (Pembayaran)</a>
+      <a href="#role-penjaga" class="sub">6.4 Penjaga Gedung</a>
+      <a href="#bab-7">Bab 7 · Diagram &amp; Status</a>
+      <a href="#bab-8">Bab 8 · Gedung &amp; Troubleshooting</a>
+    </aside>
+
+    <main class="book">
+      <!-- COVER -->
+      <section class="cover">
+        <span class="cover-kicker">Buku Panduan Resmi Pengguna &amp; Operator</span>
+        <h1>VenueConnect Polinela</h1>
+        <p>
+          Panduan lengkap penggunaan sistem informasi reservasi, peminjaman internal sivitas akademika,
+          serta penyewaan fasilitas dan gedung untuk masyarakat umum di Politeknik Negeri Lampung.
+        </p>
+        <div class="cover-meta">
+          <div><strong>Portal Online</strong>https://veneuconnect.web.id</div>
+          <div><strong>Zona Waktu</strong>WIB (Asia/Jakarta)</div>
+          <div><strong>Rekening Demo BLU</strong>BCA · 02319988 (Orlean Wonkly Khatulistiwa)</div>
+        </div>
+      </section>
+
+      <!-- BAB 1 -->
+      <section id="bab-1" class="chapter">
+        <p class="chapter-num">Bab 1</p>
+        <h2>Pengenalan Sistem &amp; Konsep Layanan</h2>
+        <p>
+          <strong>VenueConnect Polinela</strong> menyatukan seluruh alur pemakaian ruang dan gedung kampus dalam satu sistem terpadu,
+          mulai dari pencarian jadwal bebas bentrok hingga serah-terima kunci gedung.
+        </p>
+        <div class="grid-2">
+          <div class="card">
+            <h4>Peminjaman Internal (<code>INTERNAL</code>)</h4>
+            <p>Khusus <strong>Mahasiswa</strong> serta <strong>Dosen &amp; Teknisi</strong> Polinela. Bebas biaya sewa dan hanya menampilkan gedung dengan izin peminjaman internal.</p>
+          </div>
+          <div class="card">
+            <h4>Penyewaan Umum (<code>RENTAL</code>)</h4>
+            <p>Khusus <strong>Masyarakat Umum / Eksternal</strong>. Mengikuti tarif resmi BLU, dilengkapi penerbitan tagihan, unggah bukti transfer, dan verifikasi pembayaran oleh BLU.</p>
+          </div>
+        </div>
+        <div class="callout info">
+          <strong class="title">Jaminan Anti-Bentrok Jadwal</strong>
+          Database menggunakan constraint eksklusi jadwal (<code>EXCLUDE USING gist</code>) sehingga dua pemesanan aktif pada gedung dan jam yang bertabrakan tidak dapat tersimpan bersamaan.
+        </div>
+      </section>
+
+      <!-- BAB 2 -->
+      <section id="bab-2" class="chapter">
+        <p class="chapter-num">Bab 2</p>
+        <h2>Daftar Peran, Kategori Akun, &amp; Akun Pengujian</h2>
+
+        <h3>2.1 Kategori Pemohon</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Kategori</th><th>Kode</th><th>Skema</th><th>Berkas Wajib Pengajuan</th><th>Pembayaran</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Mahasiswa</strong></td><td><code>MAHASISWA</code></td><td>Peminjaman Internal</td><td>Wajib 1 Proposal/Surat <code>.PDF</code> (maks. 5 MB)</td><td>Gratis</td></tr>
+              <tr><td><strong>Dosen &amp; Teknisi</strong></td><td><code>DOSEN_PEGAWAI</code></td><td>Peminjaman Internal</td><td>Tidak wajib PDF</td><td>Gratis</td></tr>
+              <tr><td><strong>Masyarakat Umum</strong></td><td><code>UMUM</code></td><td>Penyewaan Umum</td><td>Tidak wajib PDF (konfirmasi tarif)</td><td>Berbayar Tarif BLU</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <h3>2.2 Kredensial Akun Resmi Pengujian / Demo</h3>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr><th>Peran / Kategori</th><th>Email</th><th>Kata Sandi</th><th>Menu Utama</th></tr>
+            </thead>
+            <tbody>
+              <tr><td><strong>Pengelola Rumah Tangga</strong> (<code>ADMIN</code> + <code>APPROVER</code>)</td><td><code>admin@polinela.ac.id</code></td><td><code>AdminPolinela2026!</code></td><td><code>/admin</code> &amp; <code>/persetujuan</code></td></tr>
+              <tr><td><strong>BLU</strong> (<code>PAYMENT_VERIFIER</code>)</td><td><code>blu@polinela.ac.id</code></td><td><code>BluPolinela2026!</code></td><td><code>/admin/pembayaran</code></td></tr>
+              <tr><td><strong>Penjaga Gedung</strong> (<code>BUILDING_OFFICER</code>)</td><td><code>penjaga@polinela.ac.id</code></td><td><code>PenjagaPolinela2026!</code></td><td><code>/admin/handover</code></td></tr>
+              <tr><td><strong>Pemohon Mahasiswa</strong></td><td><code>mahasiswa@students.polinela.ac.id</code></td><td><code>Mahasiswa2026!</code></td><td><code>/dashboard</code></td></tr>
+              <tr><td><strong>Pemohon Dosen &amp; Teknisi</strong></td><td><code>sivitas@polinela.ac.id</code></td><td><code>SivitasPolinela2026!</code></td><td><code>/dashboard</code></td></tr>
+              <tr><td><strong>Pemohon Masyarakat Umum</strong></td><td><code>umum@gmail.com</code></td><td><code>UmumPolinela2026!</code></td><td><code>/dashboard</code></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- BAB 3 -->
+      <section id="bab-3" class="chapter">
+        <p class="chapter-num">Bab 3</p>
+        <h2>Panduan Pengunjung Publik (Tanpa Login)</h2>
+        <ul>
+          <li><strong>Beranda (<code>/</code>):</strong> Pencarian cepat gedung, ringkasan jenis layanan, dan pintasan menuju katalog serta bantuan.</li>
+          <li><strong>Katalog Gedung (<code>/gedung</code> &amp; <code>/gedung/[slug]</code>):</strong> Melihat spesifikasi 15 gedung/ruang, kapasitas, fasilitas, tarif sewa umum, dan ketentuan pemakaian.</li>
+          <li><strong>Kalender Jadwal (<code>/jadwal</code>):</strong> Memeriksa slot kosong maupun jadwal terisi (tampilan <em>Kalender Bulanan</em> dan <em>Agenda &amp; Jam</em> dalam WIB).</li>
+          <li><strong>Prosedur (<code>/prosedur</code>) &amp; Pusat Bantuan (<code>/bantuan</code>):</strong> Membaca panduan ringkas serta berkonsultasi dengan Asisten AI.</li>
+        </ul>
+      </section>
+
+      <!-- BAB 4 -->
+      <section id="bab-4" class="chapter">
+        <p class="chapter-num">Bab 4</p>
+        <h2>Pendaftaran Akun Baru &amp; Verifikasi Identitas</h2>
+        <ol class="steps">
+          <li>Buka halaman <strong>Daftar</strong> (<code>/daftar</code>), lalu isi Nama Lengkap, Email <strong><code>@gmail.com</code></strong>, Nomor WhatsApp aktif, dan Kata Sandi (12–128 karakter).</li>
+          <li>Pilih kategori pendaftar (<code>MAHASISWA</code>, <code>DOSEN_PEGAWAI</code>, atau <code>UMUM</code>) dan unggah 1 berkas identitas (KTM / Kartu Pegawai / KTP) berformat <code>PDF</code>, <code>JPG</code>, atau <code>PNG</code> maksimal 5 MB.</li>
+          <li>Buka kotak masuk Gmail Anda dan klik <strong>tautan verifikasi email</strong> yang dikirim oleh sistem agar akun aktif untuk login.</li>
+          <li><strong>Pendaftar Umum:</strong> Langsung dapat masuk dan mengajukan sewa setelah email terverifikasi.<br><strong>Pendaftar Mahasiswa / Dosen:</strong> Menunggu persetujuan identitas oleh Admin di <code>/admin/verifikasi-akun</code>, lalu keluar dan masuk kembali agar hak akses internal aktif.</li>
+        </ol>
+      </section>
+
+      <!-- BAB 5 -->
+      <section id="bab-5" class="chapter">
+        <p class="chapter-num">Bab 5</p>
+        <h2>Panduan Pemohon: Alur Pengajuan 3 Kategori</h2>
+        <p>Semua pemohon membuat pengajuan melalui menu <strong>Ajukan Peminjaman / Penyewaan</strong> (<code>/dashboard/ajukan</code>) dalam 3 langkah: <em>Pilih Gedung → Jadwal &amp; Berkas → Tinjau &amp; Kirim</em>.</p>
+
+        <h3 id="alur-mahasiswa">5.1 Jalur Mahasiswa (<code>MAHASISWA</code>)</h3>
+        <ol class="steps">
+          <li>Pilih gedung peminjaman internal, isi data kegiatan, waktu (WIB), dan <strong>wajib unggah 1 berkas PDF proposal/surat</strong> (maks. 5 MB) → pengajuan dikirim (<span class="badge b-blue">SUBMITTED</span>).</li>
+          <li>Admin Rumah Tangga memulai pemeriksaan (<span class="badge b-amber">UNDER_REVIEW</span>) dan mengecek proposal PDF.</li>
+          <li>Jika perlu perbaikan (<span class="badge b-amber">REVISION_REQUESTED</span>), unggah PDF pengganti dan klik <strong>Kirim Ulang Pengajuan</strong> di halaman detail pengajuan.</li>
+          <li>Jika disetujui Admin, status langsung menjadi <span class="badge b-green">CONFIRMED</span> (tanpa melalui Approver dan tanpa biaya).</li>
+          <li>Ambil dan kembalikan kunci lewat Penjaga Gedung saat acara berlangsung hingga ditutup Admin menjadi <span class="badge b-green">COMPLETED</span>.</li>
+        </ol>
+
+        <h3 id="alur-dosen">5.2 Jalur Dosen &amp; Teknisi (<code>DOSEN_PEGAWAI</code>)</h3>
+        <ol class="steps">
+          <li>Isi form pengajuan tanpa wajib proposal PDF → status langsung <span class="badge b-blue">SUBMITTED</span>.</li>
+          <li>Admin Rumah Tangga memeriksa berkas &amp; jadwal (<span class="badge b-amber">UNDER_REVIEW</span>), lalu meneruskan ke Approver (<span class="badge b-blue">AWAITING_APPROVAL</span>).</li>
+          <li>Approver memutuskan di <code>/persetujuan</code> → status langsung menjadi <span class="badge b-green">CONFIRMED</span> (bebas biaya).</li>
+          <li>Serah &amp; pengembalian kunci dicatat Penjaga Gedung, lalu ditutup Admin menjadi <span class="badge b-green">COMPLETED</span>.</li>
+        </ol>
+
+        <h3 id="alur-umum">5.3 Jalur Masyarakat Umum (<code>UMUM</code>)</h3>
+        <ol class="steps">
+          <li>Pilih gedung sewa umum (mis. <strong>Gedung GSG</strong>), tentukan jadwal sesuai batas durasi tarif (<strong>maks. 8 jam / 480 menit</strong>), pastikan kotak <strong>Estimasi Tarif Sewa BLU Polinela</strong> tampil, lalu kirim (<span class="badge b-blue">SUBMITTED</span>).</li>
+          <li>Admin Rumah Tangga meninjau (<span class="badge b-amber">UNDER_REVIEW</span>) lalu meneruskan ke Approver (<span class="badge b-blue">AWAITING_APPROVAL</span>).</li>
+          <li>Approver menyetujui pengajuan dan menentukan <strong>Batas Waktu Pembayaran</strong> → status menjadi <span class="badge b-amber">AWAITING_PAYMENT</span> dan jadwal dikunci.</li>
+          <li>Buka detail pengajuan di <code>/dashboard/[id]</code>. Transfer ke rekening tujuan resmi (demo: <strong>BCA · Orlean Wonkly Khatulistiwa · <code>02319988</code></strong>), isi <strong>Nomor Referensi Transfer</strong> lalu klik <strong>Catat Referensi</strong>.</li>
+          <li>Unggah file <strong>Bukti Pembayaran</strong> (<code>PDF</code>/<code>JPG</code>/<code>PNG</code> maks. 5 MB) lalu klik <strong>Simpan Bukti Pembayaran</strong>.</li>
+          <li>Petugas BLU memverifikasi bukti bayar di <code>/admin/pembayaran</code>. Bila valid → <span class="badge b-green">CONFIRMED</span>. Bila ditolak → pemohon dapat mencatat referensi &amp; unggah bukti baru sebelum batas waktu bayar habis.</li>
+          <li>Pada hari acara, Penjaga Gedung mencatat Check-in &amp; Check-out kunci, lalu Admin menutup kegiatan menjadi <span class="badge b-green">COMPLETED</span>.</li>
+        </ol>
+      </section>
+
+      <!-- BAB 6 -->
+      <section id="bab-6" class="chapter">
+        <p class="chapter-num">Bab 6</p>
+        <h2>Panduan Pengelola &amp; Operator (Per Role)</h2>
+
+        <h3 id="role-admin">6.1 Pengelola Rumah Tangga (<code>ADMIN</code>)</h3>
+        <ul>
+          <li><strong>Antrean Pemeriksaan (<code>/admin</code> &amp; <code>/admin/antrean</code>):</strong> Klik <em>Mulai Tinjau</em> pada pengajuan <code>SUBMITTED</code>, unduh PDF proposal mahasiswa bila ada, lalu pilih <em>Setujui Langsung</em> / <em>Minta Revisi</em> (Mahasiswa), <em>Teruskan ke Approver</em> (Dosen &amp; Umum), atau <em>Tolak</em>.</li>
+          <li><strong>Verifikasi Akun &amp; Penugasan (<code>/admin/verifikasi-akun</code> &amp; <code>/admin/penugasan</code>):</strong> Menyetujui/menolak identitas pendaftar baru, otorisasi akun institusi, dan menetapkan penugasan <code>APPROVER</code> / <code>BUILDING_OFFICER</code> per gedung.</li>
+          <li><strong>Master Gedung &amp; Blokir Jadwal (<code>/admin/gedung</code> &amp; <code>/admin/jadwal</code>):</strong> Mengelola gedung, fasilitas, tarif, dan pemblokiran jadwal pemeliharaan.</li>
+          <li><strong>Tutup Kegiatan &amp; Rekap (<code>/admin/rekap</code> &amp; <code>/admin/trafik</code>):</strong> Menutup pengajuan menjadi <code>COMPLETED</code> (setelah kunci dikembalikan dan <code>startsAt</code> lewat) serta ekspor laporan PDF/Excel.</li>
+        </ul>
+
+        <h3 id="role-approver">6.2 Pemberi Persetujuan (<code>APPROVER</code>)</h3>
+        <ul>
+          <li>Buka <strong>Antrean Persetujuan</strong> (<code>/persetujuan</code>) untuk memutus pengajuan <code>AWAITING_APPROVAL</code> pada gedung yang ditugaskan.</li>
+          <li>Untuk penyewaan <strong>Masyarakat Umum</strong>, wajib mengisi <strong>Batas Waktu Pembayaran</strong> yang berada di masa depan dan <strong>sebelum</strong> waktu mulai kegiatan (<code>startsAt</code>).</li>
+        </ul>
+
+        <h3 id="role-blu">6.3 Badan Layanan Umum / BLU (<code>PAYMENT_VERIFIER</code>)</h3>
+        <ul>
+          <li>Buka <strong>Pembayaran BLU</strong> (<code>/admin/pembayaran</code>), unduh bukti transfer pemohon, cocokkan nominal dengan mutasi rekening tujuan, lalu pilih <strong>Verifikasi &amp; Konfirmasi</strong> (→ <code>CONFIRMED</code>) atau <strong>Tolak Referensi</strong> (disertai catatan).</li>
+          <li>Buka <strong>Gedung &amp; Tarif</strong> (<code>/admin/gedung</code>) untuk mengatur tarif sewa eksternal, status <code>isBookable</code>, dan batas durasi.</li>
+        </ul>
+
+        <h3 id="role-penjaga">6.4 Penjaga Gedung (<code>BUILDING_OFFICER</code>)</h3>
+        <ul>
+          <li>Buka <strong>Serah-Terima Kunci</strong> (<code>/admin/handover</code>) untuk pengajuan berstatus <code>CONFIRMED</code> di gedung tugasnya.</li>
+          <li>Catat <strong>Serah Kunci (Check-in)</strong> dengan kondisi awal ruangan, dan <strong>Pengembalian Kunci (Check-out)</strong> dengan kondisi akhir setelah kegiatan selesai.</li>
+        </ul>
+      </section>
+
+      <!-- BAB 7 -->
+      <section id="bab-7" class="chapter">
+        <p class="chapter-num">Bab 7</p>
+        <h2>Diagram Alur &amp; Kamus Status Pengajuan</h2>
+
+        <div class="flow-wrap">
+          <svg viewBox="0 0 980 280" width="100%" height="auto" role="img" aria-label="Diagram alur peminjaman dan penyewaan VenueConnect">
+            <defs>
+              <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#505759" />
+              </marker>
+            </defs>
+            <!-- Nodes -->
+            <rect x="10" y="95" width="130" height="58" rx="10" fill="#17191B" />
+            <text x="75" y="120" text-anchor="middle" fill="#FFF" font-size="11.5" font-weight="700">Pemohon Ajukan</text>
+            <text x="75" y="137" text-anchor="middle" fill="#CBD5E1" font-size="10">(SUBMITTED)</text>
+
+            <rect x="175" y="95" width="145" height="58" rx="10" fill="#245C4D" />
+            <text x="247" y="120" text-anchor="middle" fill="#FFF" font-size="11.5" font-weight="700">Admin Rumah Tangga</text>
+            <text x="247" y="137" text-anchor="middle" fill="#D1FAE5" font-size="10">(UNDER_REVIEW)</text>
+
+            <rect x="375" y="15" width="170" height="48" rx="10" fill="#E8F2EE" stroke="#245C4D" />
+            <text x="460" y="37" text-anchor="middle" fill="#173B32" font-size="11" font-weight="700">Mahasiswa: Setujui / Revisi</text>
+            <text x="460" y="52" text-anchor="middle" fill="#245C4D" font-size="10">(Proposal PDF Wajib)</text>
+
+            <rect x="360" y="110" width="150" height="58" rx="10" fill="#EFF6FF" stroke="#3B82F6" />
+            <text x="435" y="135" text-anchor="middle" fill="#1E40AF" font-size="11.5" font-weight="700">Approver</text>
+            <text x="435" y="152" text-anchor="middle" fill="#3B82F6" font-size="10">(AWAITING_APPROVAL)</text>
+
+            <rect x="360" y="205" width="150" height="58" rx="10" fill="#FBF4E2" stroke="#D97706" />
+            <text x="435" y="230" text-anchor="middle" fill="#854D0E" font-size="11.5" font-weight="700">Menunggu Bayar</text>
+            <text x="435" y="247" text-anchor="middle" fill="#B45309" font-size="10">(AWAITING_PAYMENT)</text>
+
+            <rect x="545" y="205" width="155" height="58" rx="10" fill="#FBF4E2" stroke="#D97706" />
+            <text x="622" y="230" text-anchor="middle" fill="#854D0E" font-size="11.5" font-weight="700">BLU Verifikasi</text>
+            <text x="622" y="247" text-anchor="middle" fill="#B45309" font-size="10">(PENDING_VERIFICATION)</text>
+
+            <rect x="650" y="95" width="130" height="58" rx="10" fill="#DCFCE7" stroke="#16A34A" />
+            <text x="715" y="120" text-anchor="middle" fill="#166534" font-size="11.5" font-weight="700">Disetujui</text>
+            <text x="715" y="137" text-anchor="middle" fill="#15803D" font-size="10">(CONFIRMED)</text>
+
+            <rect x="815" y="95" width="155" height="58" rx="10" fill="#17191B" />
+            <text x="892" y="117" text-anchor="middle" fill="#FFF" font-size="11" font-weight="700">Penjaga Kunci → Admin</text>
+            <text x="892" y="134" text-anchor="middle" fill="#D1FAE5" font-size="10">Check-in/out → COMPLETED</text>
+
+            <!-- Connectors -->
+            <line x1="140" y1="124" x2="173" y2="124" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+            <path d="M 247 95 L 247 39 L 373 39" fill="none" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+            <path d="M 545 39 L 715 39 L 715 93" fill="none" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+            <line x1="320" y1="139" x2="358" y2="139" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+            <line x1="510" y1="130" x2="648" y2="130" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+            <text x="580" y="122" text-anchor="middle" fill="#505759" font-size="10">Dosen</text>
+            <line x1="435" y1="168" x2="435" y2="203" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+            <text x="470" y="190" fill="#505759" font-size="10">Umum</text>
+            <line x1="510" y1="234" x2="543" y2="234" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+            <path d="M 700 234 L 715 234 L 715 155" fill="none" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+            <line x1="780" y1="124" x2="813" y2="124" stroke="#505759" stroke-width="1.6" marker-end="url(#arrow)" />
+          </svg>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Status</th><th>Arti</th><th>Penanggung Jawab Berikutnya</th></tr></thead>
+            <tbody>
+              <tr><td><span class="badge b-gray">DRAFT</span></td><td>Draft awal khusus Mahasiswa sebelum PDF diunggah</td><td>Mahasiswa</td></tr>
+              <tr><td><span class="badge b-blue">SUBMITTED</span></td><td>Pengajuan terkirim menunggu pemeriksaan awal</td><td>Admin Rumah Tangga</td></tr>
+              <tr><td><span class="badge b-amber">UNDER_REVIEW</span></td><td>Sedang ditinjau oleh Admin</td><td>Admin Rumah Tangga</td></tr>
+              <tr><td><span class="badge b-amber">REVISION_REQUESTED</span></td><td>Menunggu perbaikan berkas/data dari Mahasiswa</td><td>Mahasiswa</td></tr>
+              <tr><td><span class="badge b-blue">AWAITING_APPROVAL</span></td><td>Menunggu keputusan Approver</td><td>Approver</td></tr>
+              <tr><td><span class="badge b-amber">AWAITING_PAYMENT</span></td><td>Tagihan terbit; menunggu transfer &amp; verifikasi BLU</td><td>Pemohon Umum → BLU</td></tr>
+              <tr><td><span class="badge b-green">CONFIRMED</span></td><td>Disetujui resmi &amp; slot jadwal terkunci</td><td>Penjaga Gedung</td></tr>
+              <tr><td><span class="badge b-green">COMPLETED</span></td><td>Penggunaan selesai &amp; kunci telah kembali</td><td>Selesai (Arsip)</td></tr>
+              <tr><td><span class="badge b-red">REJECTED</span> / <span class="badge b-gray">CANCELLED</span> / <span class="badge b-gray">EXPIRED</span></td><td>Ditolak, dibatalkan pemohon, atau melewati batas bayar</td><td>Selesai (Slot dilepas)</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- BAB 8 -->
+      <section id="bab-8" class="chapter">
+        <p class="chapter-num">Bab 8</p>
+        <h2>Daftar Gedung &amp; Troubleshooting Cepat</h2>
+
+        <h3>8.1 Cakupan 15 Gedung/Ruang</h3>
+        <div class="grid-3">
+          <div class="card">
+            <h4>Pinjam + Sewa Umum</h4>
+            <p><strong>Gedung GSG</strong> (paket sewa maks. 8 jam sudah siap dipesan).</p>
+          </div>
+          <div class="card">
+            <h4>Peminjaman Internal Saja</h4>
+            <p>Gedung CB, Gedung QB, Gedung Sakura.</p>
+          </div>
+          <div class="card">
+            <h4>Sewa Umum Siap Dipesan (8 Jam)</h4>
+            <p>R. Rapat Gedung A, H, KHD, Seroja; R. Seminar Gedung Q, S; Lab Teknologi Hasil Pertanian.</p>
+          </div>
+        </div>
+        <div class="callout warn">
+          <strong class="title">Ruang Tarif Informasi (<code>isBookable = false</code>)</strong>
+          Smartroom Class, Ruang Kelas Biasa, Laboratorium Komputer, dan Ruang Sidang Utama berstatus tarif informasi saja hingga diaktifkan tarif <code>isBookable</code>-nya oleh BLU/Admin di <code>/admin/gedung</code>.
+        </div>
+
+        <h3>8.2 Troubleshooting Cepat</h3>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Kendala</th><th>Penyebab</th><th>Solusi</th></tr></thead>
+            <tbody>
+              <tr><td>Pengajuan umum gagal (400) &amp; Estimasi Tagihan kosong</td><td>Durasi melebihi batas tarif (mis. &gt; 8 jam) atau ruang belum <code>isBookable</code>.</td><td>Pilih durasi ≤ 8 jam (mis. 08.00–16.00 WIB) dan pastikan estimasi tarif muncul di Langkah 2.</td></tr>
+              <tr><td>Batas Waktu Pembayaran ditolak saat Approve</td><td>Tanggal/jam batas bayar di masa lalu atau setelah jam mulai acara.</td><td>Isi batas bayar di masa depan dan sebelum jam mulai acara (<code>startsAt</code>).</td></tr>
+              <tr><td>Tombol Tutup (<code>COMPLETED</code>) belum muncul/gagal</td><td>Kunci belum dikembalikan atau waktu mulai acara masih di masa depan.</td><td>Selesaikan Check-in &amp; Check-out kunci di <code>/admin/handover</code> dan pastikan <code>startsAt</code> sudah lewat.</td></tr>
+              <tr><td>Email verifikasi tidak terlihat</td><td>Masuk ke folder Spam/Promosi.</td><td>Cek Spam/Promosi di Gmail; tautan berasal dari <code>putratego91@gmail.com</code>.</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

@@ -16,7 +16,7 @@ import {
 import { getBuildings, getAvailability } from '@/lib/api-client';
 import { formatCurrencyAmount } from '@/lib/currency-format';
 import BuildingPhoto from '@/components/building-photo';
-import AvailabilityCalendar from './jadwal/availability-calendar';
+import HomeCalendarPreview from '@/components/home-calendar-preview';
 import { Button } from '@/components/ui/button';
 
 export const instant = false;
@@ -88,6 +88,16 @@ export default async function HomePage({ searchParams }) {
     rentalBuildings = rentalPayload.data;
   } catch {
     // silent
+  }
+
+  let calendarBuildings = buildings;
+  try {
+    const calendarPayload = await getBuildings({ page: 1, pageSize: 100 });
+    if (calendarPayload.success && Array.isArray(calendarPayload.data) && calendarPayload.data.length > 0) {
+      calendarBuildings = calendarPayload.data;
+    }
+  } catch {
+    // fallback to buildings from main catalog query
   }
 
   return (
@@ -711,58 +721,7 @@ export default async function HomePage({ searchParams }) {
       {/* ═══════════════════════════════════════════════════
           KALENDER JADWAL WIB — Preview embed
           ═══════════════════════════════════════════════════ */}
-      <section
-        id="jadwal"
-        className="scroll-mt-24 mx-auto mt-20 max-w-[1280px] px-4 sm:mt-28 sm:px-6 lg:px-8"
-        aria-labelledby="calendar-title"
-      >
-        <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-          <div>
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-[#E8F2EE] px-3 py-1 text-xs font-semibold text-[#173B32]">
-              <Calendar size={13} aria-hidden="true" />
-              <span>Ketersediaan Waktu (WIB)</span>
-            </span>
-            <h2
-              id="calendar-title"
-              className="mt-3 text-[26px] font-bold tracking-[-0.025em] text-[#17191B] sm:text-[34px]"
-            >
-              Pratinjau Kalender Ketersediaan
-            </h2>
-            <p className="mt-1.5 max-w-lg text-sm text-[#626A6C]">
-              Periksa slot waktu kosong sebelum membuat pengajuan. Identitas pemohon tidak ditampilkan demi privasi.
-            </p>
-          </div>
-
-          {buildings[0] && (
-            <Button asChild variant="outline">
-              <Link href={`/jadwal?gedung=${encodeURIComponent(buildings[0].id)}`} className="inline-flex items-center gap-2">
-                <span>Buka Kalender Lengkap</span>
-                <ArrowRight size={15} aria-hidden="true" />
-              </Link>
-            </Button>
-          )}
-        </div>
-
-        {buildings[0] ? (
-          <div className="rounded-[22px] border border-[#E1E5E1] bg-white p-4 sm:p-6">
-            <p className="mb-4 flex items-center gap-2 text-sm font-semibold text-[#17191B]">
-              <Building size={16} className="text-[#245C4D]" aria-hidden="true" />
-              <span>
-                Menampilkan jadwal untuk: <strong>{buildings[0].name}</strong>
-              </span>
-            </p>
-            <AvailabilityCalendar
-              buildingId={buildings[0].id}
-              buildingSlug={buildings[0].slug}
-              buildingName={buildings[0].name}
-            />
-          </div>
-        ) : (
-          <div className="rounded-[20px] border border-[#E1E5E1] bg-white p-8 text-center text-sm text-[#626A6C]">
-            Pilih salah satu gedung pada katalog di atas untuk memeriksa kalender ketersediaan.
-          </div>
-        )}
-      </section>
+      <HomeCalendarPreview buildings={calendarBuildings} />
     </div>
   );
 }
